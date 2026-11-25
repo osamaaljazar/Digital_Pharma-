@@ -1,17 +1,36 @@
 @model HealthReview
+@{ var isDoctor = User.IsInRole("Doctor"); }
 <section class="panel" style="background:#172438;color:#e7edf6;border:1px solid #53647b;border-radius:16px;padding:24px;margin:22px 0">
- <h2>المراجعة الحالية — تقييم جزئي</h2>
- <p>أدوية مستمرة ذات مواد فعالة مسجلة: @Model.LinkedCount من @Model.MedicationCount.</p>
- <p>أعيد الحساب: @Model.EvaluatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm") (عمّان). نسخة القواعد: @Model.RuleVersion.</p>
- <p>المراجعة تعرض تطابقات محددة ومعلومات من النشرات، وليست فحصاً سريرياً شاملاً. لا تُغيّر الجرعة أو العلاج تلقائياً. أعد تحميل الصفحة إذا عدّلت البيانات في نافذة أخرى.</p>
- @if(Model.Findings.Count==0){<p>لم يظهر تطابق ضمن القواعد المتاحة. هذا لا يضمن سلامة الأدوية.</p>}
+ <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h2 class="m-0">@(isDoctor ? "تنبيهات أدوية المريض" : "تنبيهات عن أدويتك")</h2>
+  <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="offcanvas" data-bs-target="#health-review-details" aria-controls="health-review-details">كيف تم الفحص؟</button>
+ </div>
+ @if (Model.MedicationCount > 0)
+ {
+  <p>توفّرت معلومات عن مكوّنات @Model.LinkedCount من أصل @Model.MedicationCount من الأدوية المستخدمة.</p>
+ }
+ @if(Model.Findings.Count==0){<p>لم تظهر تنبيهات ضمن الأدوية التي أمكن فحصها.</p>}
  @foreach(var finding in Model.Findings) {
   <article data-finding="@finding.Kind" data-priority="@finding.Priority" style="border-right:4px solid @(finding.Priority=="urgent"?"#ff6b7d":finding.Priority=="review"?"#ffcf75":"#88b9e7");padding:12px 18px;margin:18px 0;background:#1e3048">
-   <strong>@(finding.Priority=="urgent"?"مراجعة عاجلة قبل الجرعة التالية":finding.Priority=="review"?"يحتاج مراجعة":"لم يكتمل التقييم") · @finding.Related</strong>
+   <strong>@(finding.Priority=="urgent"?"مراجعة عاجلة قبل الجرعة التالية":finding.Priority=="review"?"يحتاج مراجعة":"الفحص غير مكتمل") · @finding.Related</strong>
    <p style="margin:10px 0;line-height:1.9">@finding.Message</p>
    @if(finding.SourceUrl!=null){<a href="@finding.SourceUrl" target="_blank" rel="noopener noreferrer" style="color:#7fddff">فتح النشرة / مصدر المطابقة</a><small> · تاريخ المصدر: @finding.SourceDate</small>}
   </article>
  }
- <p><small>مصدر النشرات openFDA / DailyMed. قد تكون البيانات ناقصة أو غير محدثة ولا يُعتمد على openFDA وحده لاتخاذ قرار علاجي. حدود الفحص: مطابقة أسماء المواد، ربط نصي للحالات والتداخلات، وقواعد محددة موضحة عند ظهورها.</small></p>
+ @if (!isDoctor)
+ {
+  <p class="small">اسأل طبيبك أو الصيدلي قبل تغيير دوائك أو جرعتك.</p>
+ }
 </section>
 
+<aside class="offcanvas offcanvas-end bg-dark text-light" id="health-review-details" tabindex="-1" aria-labelledby="health-review-details-title">
+ <div class="offcanvas-header">
+  <h2 class="offcanvas-title h5" id="health-review-details-title">كيف تم الفحص؟</h2>
+  <button type="button" class="btn-close btn-close-white m-0" data-bs-dismiss="offcanvas" aria-label="إغلاق"></button>
+ </div>
+ <div class="offcanvas-body lh-lg">
+  <p>أعيد الحساب: @Model.EvaluatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm") (عمّان). نسخة القواعد: @Model.RuleVersion.</p>
+  <p>تعرض المراجعة تطابقات محددة ومعلومات من النشرات، ولا تغيّر الجرعة أو العلاج تلقائيًا. أعد تحميل الصفحة إذا عدّلت البيانات في نافذة أخرى.</p>
+  <p>مصدر النشرات openFDA / DailyMed. قد تكون البيانات ناقصة أو غير محدثة. يشمل الفحص مطابقة أسماء المواد والربط النصي للحالات والتداخلات والقواعد الموضحة عند ظهورها.</p>
+ </div>
+</aside>

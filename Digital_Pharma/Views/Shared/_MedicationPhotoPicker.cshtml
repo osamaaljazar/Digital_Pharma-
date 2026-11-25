@@ -1,0 +1,14 @@
+@model string
+<div class="medication-photo" data-medication-photo data-target="@Model" data-url="@Url.Action("Read", "MedicationPhoto")">
+    <button type="button" class="medication-photo-button" aria-label="إضافة صورة للدواء" title="إضافة صورة للدواء">
+        <i class="fa-solid fa-camera" aria-hidden="true"></i>
+    </button>
+    <input type="file" data-photo-gallery accept="image/jpeg,image/png,image/webp" hidden />
+    <input type="file" data-photo-camera accept="image/*" capture="environment" hidden />
+    <dialog class="medication-photo-dialog" aria-label="إضافة صورة للدواء">
+        <button type="button" class="btn-close btn-close-white" data-photo-close aria-label="إغلاق"></button>
+        <button type="button" class="btn btn-outline-light" data-photo-option="camera">التقاط صورة</button>
+        <button type="button" class="btn btn-outline-light" data-photo-option="gallery">اختيار من المعرض</button>
+        <p class="small mb-0">تُرسل صورة العبوة إلى خدمة قراءة الصور.</p>
+    </dialog>
+</div>

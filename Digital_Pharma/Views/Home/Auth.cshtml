@@ -120,20 +120,25 @@
             font-size: 0.85rem; font-weight: 500; margin-bottom: 7px;
         }
         .field-group .input-wrap { position: relative; }
+        .phone-fields { display:grid; grid-template-columns:minmax(0,1fr) 5.5rem; gap:8px; }
+        .phone-fields input { padding-inline:8px; }
+        .phone-code-prefix { position:absolute; left:10px; top:50%; transform:translateY(-50%); pointer-events:none; }
+        .phone-fields input.phone-code { padding-left:24px; }
         .field-group .input-wrap i {
             position: absolute; top: 50%; transform: translateY(-50%);
             right: 14px; color: rgba(255,255,255,0.35); font-size: 0.9rem;
         }
         .field-group .input-wrap .password-toggle {
             position:absolute; left:8px; top:50%; transform:translateY(-50%);
-            width:36px; height:36px; display:grid; place-items:center;
-            border:0; border-radius:8px; background:transparent;
-            color:rgba(255,255,255,.55); cursor:pointer;
+            width:44px; height:44px; display:grid; place-items:center;
+            border:1px solid #94a3b8; border-radius:8px; background:#1e293b;
+            color:#fff; cursor:pointer;
         }
         .field-group .input-wrap .password-toggle:hover,
-        .field-group .input-wrap .password-toggle:focus-visible { color:#6ee7d2; background:rgba(255,255,255,.08); outline:none; }
+        .field-group .input-wrap .password-toggle:focus-visible { color:#fff; background:#334155; }
+        .field-group .input-wrap .password-toggle:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
         .field-group .input-wrap .password-toggle i { position:static; transform:none; color:inherit; font-size:1rem; }
-        .field-group .input-wrap input.has-password-toggle { padding-left:50px; }
+        .field-group .input-wrap input.has-password-toggle { padding-left:60px; min-height:52px; }
         .forgot-link { display:inline-block; color:#6ee7d2; font-size:.86rem; text-decoration:none; margin-top:9px; }
         .forgot-link:hover { text-decoration:underline; }
         .field-group input {
@@ -293,10 +298,18 @@
                             </div>
                         </div>
                         <div class="field-group">
-                            <label>رقم الجوال</label>
-                            <div class="input-wrap">
-                                <i class="fa-solid fa-phone"></i>
-                                <input type="tel" name="phoneNumber" placeholder="05xxxxxxxx" />
+                            <div class="phone-fields">
+                                <div>
+                                    <label for="signup-phone">رقم الجوال</label>
+                                    <input id="signup-phone" type="tel" name="phoneNumber" dir="ltr" inputmode="numeric" autocomplete="tel-national" maxlength="15" pattern="[0-9٠-٩۰-۹]+" placeholder="07XXXXXXXX" title="أدخل أرقامًا فقط" />
+                                </div>
+                                <div>
+                                    <label for="signup-country-code">رمز الدولة</label>
+                                    <div class="input-wrap">
+                                        <span class="phone-code-prefix" aria-hidden="true">+</span>
+                                        <input class="phone-code" id="signup-country-code" type="tel" name="phoneCountryCode" dir="ltr" value="962" inputmode="numeric" autocomplete="tel-country-code" maxlength="3" pattern="[0-9٠-٩۰-۹]{1,3}" title="أدخل رمز الدولة بالأرقام" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -308,10 +321,13 @@
                         </div>
                     </div>
                     <div class="field-group">
-                        <label>كلمة المرور</label>
+                        <label for="signup-password">كلمة المرور</label>
                         <div class="input-wrap">
                             <i class="fa-solid fa-lock"></i>
-                            <input type="password" name="password" autocomplete="new-password" placeholder="8 أحرف على الأقل" required minlength="8" maxlength="128" />
+                            <input class="has-password-toggle" id="signup-password" type="password" name="password" autocomplete="new-password" placeholder="8 أحرف على الأقل" required minlength="8" maxlength="128" />
+                            <button type="button" class="password-toggle" aria-label="إظهار كلمة المرور" aria-controls="signup-password" aria-pressed="false">
+                                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                            </button>
                         </div>
                     </div>
                     <div class="field-group">
@@ -331,13 +347,21 @@
     </div>
 
     <script>
-        document.getElementById('toggle-login-password').addEventListener('click', function () {
-            const input = document.getElementById('login-password');
-            const show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            this.setAttribute('aria-pressed', String(show));
-            this.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
-            this.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+        document.querySelectorAll('.password-toggle').forEach(button => {
+            button.addEventListener('click', () => {
+                const input = document.getElementById(button.getAttribute('aria-controls'));
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(show));
+                button.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+                button.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+            });
+        });
+        document.querySelectorAll('#signup-phone, #signup-country-code').forEach(field => {
+            field.addEventListener('input', () => {
+                const digits = field.value.replace(/[^0-9٠-٩۰-۹]/g, '');
+                if (field.value !== digits) field.value = digits;
+            });
         });
         function switchTab(tab, btn) {
             document.querySelectorAll('.form-section').forEach(s => s.classList.remove('active'));

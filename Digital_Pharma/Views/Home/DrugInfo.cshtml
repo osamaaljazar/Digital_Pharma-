@@ -134,9 +134,12 @@
             <div class="ss-title"><i class="fa-solid fa-book-medical"></i> استفسر عن دواء</div>
             <form method="get" asp-action="DrugInfo">
                 <div class="search-row">
-                    <input type="text" name="name" value="@Model?.QueryName"
-                           placeholder="أدخل اسم الدواء... مثال: Metformin, Aspirin, Lisinopril"
-                           required autocomplete="off" id="drugNameInput" />
+                    <div class="medication-photo-field">
+                        <input class="medication-photo-input" type="text" name="name" value="@Model?.QueryName"
+                               placeholder="أدخل اسم الدواء... مثال: Metformin, Aspirin, Lisinopril"
+                               required autocomplete="off" id="drugNameInput" />
+                        <partial name="_MedicationPhotoPicker" model='"drugNameInput"' />
+                    </div>
                     <button type="submit" class="btn-search-drug">
                         <i class="fa-solid fa-magnifying-glass"></i> بحث
                     </button>

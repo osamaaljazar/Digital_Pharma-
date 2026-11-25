@@ -6,7 +6,10 @@
  <h1>اختر المنتج الصحيح قبل حفظه</h1>
  <p class="muted">طابق الاسم والمصنّع وطريق الاستخدام ومعلومات التركيز مع العبوة. قد توجد منتجات متعددة للاسم نفسه؛ لا نختار أول نتيجة تلقائياً.</p>
  <form method="get" class="panel"><label for="q">اسم الدواء أو المادة الفعالة — يفضّل الاسم الإنجليزي</label>
- <input id="q" name="q" value="@Model.Query" minlength="2" maxlength="100" required />
+ <div class="medication-photo-field">
+  <input class="medication-photo-input" type="text" id="q" name="q" value="@Model.Query" minlength="2" maxlength="100" required />
+  <partial name="_MedicationPhotoPicker" model='"q"' />
+ </div>
  <input type="hidden" name="medicationId" value="@Model.MedicationId" />
  <button type="submit" class="action">البحث في النشرات</button></form>
  @if(TempData["LabelError"] is string error){<p class="panel" role="alert">@error</p>}

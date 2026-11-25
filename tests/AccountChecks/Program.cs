@@ -184,16 +184,17 @@ string DecodeMail(string mailText)
 }
 async Task<HttpResponseMessage> ConfirmLatest(HttpClient client)
 {
-    string? token=null;
-    for(var i=0;i<30 && token==null;i++){
+    Uri? link=null;
+    for(var i=0;i<30 && link==null;i++){
       foreach(var file in Directory.GetFiles(mailPickup).OrderByDescending(path=>File.GetLastWriteTimeUtc(path))){
-        var match=Regex.Match(DecodeMail(await File.ReadAllTextAsync(file)),@"ConfirmEmail\?token=([A-Za-z0-9_-]+)");
-        if(match.Success){token=match.Groups[1].Value;break;}
+        var match=Regex.Match(DecodeMail(await File.ReadAllTextAsync(file)),@"https?://[^\s""<>]+/Home/ConfirmEmail\?token=[A-Za-z0-9_-]+");
+        if(match.Success){link=new Uri(match.Value);break;}
       }
-      if(token==null)await Task.Delay(100);
+      if(link==null)await Task.Delay(100);
     }
-    if(token==null)throw new Exception("Confirmation email token was not generated.");
-    return await client.GetAsync("/Home/ConfirmEmail?token="+token);
+    if(link==null)throw new Exception("Confirmation email URL was not generated.");
+    Check(link.GetLeftPart(UriPartial.Authority)==address,"Confirmation email uses the configured public origin");
+    return await client.GetAsync(link);
 }
 try
 {
@@ -730,6 +731,22 @@ try
     Check((await ConfirmLatest(applicant)).Headers.Location?.OriginalString=="/Doctor/Apply","Confirmed doctor signup directs to professional application");
     Check((await applicant.GetAsync("/Admin/Index")).StatusCode==HttpStatusCode.Forbidden,"Signup cannot forge admin role");
     Check((await applicant.GetAsync("/Doctor/Dashboard")).StatusCode==HttpStatusCode.Forbidden,"New doctor signup has no professional permissions");
+    var applicantAccount = await database.Users.SingleAsync(u => u.Email == "new-doctor@example.test");
+    var existingApplication = new Doctor
+    {
+        UserId = applicantAccount.Id,
+        FullName = "Synthetic Applicant",
+        Specialization = "Test",
+        LicenseNumber = "SYNTHETIC",
+        Status = DoctorApplicationStatus.Pending
+    };
+    database.Doctors.Add(existingApplication);
+    await database.SaveChangesAsync();
+    var unreadableLicense = FieldEncryptionService.Prefix + "unreadable";
+    await database.Database.ExecuteSqlInterpolatedAsync(
+        $"UPDATE [Doctors] SET [LicenseNumber] = {unreadableLicense} WHERE [Id] = {existingApplication.Id}");
+    var applicantPrincipal = await AccountRoles.PrincipalAsync(applicantAccount, database);
+    Check(applicantPrincipal.IsInRole(AccountRoles.Applicant),"Role resolution works with unreadable encrypted doctor profile fields");
     using var recoveryClient=Client();
     Check((await Post(recoveryClient,"/Home/SignUp",Signup("recover@example.test"))).StatusCode==HttpStatusCode.Redirect,"Recovery test account created");
     await ConfirmLatest(recoveryClient);

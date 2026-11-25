@@ -56,19 +56,44 @@ namespace DigitalPharma.MVC.Controllers
             return View();
         }
 
+        private static string NormalizePhoneDigits(string value) =>
+            string.Concat(value.Select(c => c switch
+            {
+                >= '٠' and <= '٩' => (char)('0' + c - '٠'),
+                >= '۰' and <= '۹' => (char)('0' + c - '۰'),
+                _ => c
+            }));
+
         // Registration and login share an IP-based request limit.
         [HttpPost, AllowAnonymous, EnableRateLimiting("accounts")]
         public async Task<IActionResult> SignUp(string userName, string email, string password,
-            string phoneNumber, DateTime dateOfBirth, string accountType = "patient")
+            string? phoneNumber, DateTime dateOfBirth, string accountType = "patient", string? phoneCountryCode = "962")
         {
             if (accountType is not ("patient" or "doctor")) return BadRequest();
             email = (email ?? "").Trim().ToLowerInvariant();
             userName = (userName ?? "").Trim();
+            string? internationalPhone = null;
+            if (!string.IsNullOrEmpty(phoneNumber))
+            {
+                var countryCode = NormalizePhoneDigits(phoneCountryCode ?? "");
+                var nationalNumber = NormalizePhoneDigits(phoneNumber);
+                if (countryCode == "962" && nationalNumber.StartsWith('0'))
+                    nationalNumber = nationalNumber[1..];
+
+                if (countryCode.Length is < 1 or > 3 || countryCode[0] == '0' ||
+                    nationalNumber.Length == 0 || countryCode.Length + nationalNumber.Length > 15 ||
+                    !countryCode.All(char.IsAsciiDigit) || !nationalNumber.All(char.IsAsciiDigit) ||
+                    (countryCode == "962" && (nationalNumber.Length != 9 || nationalNumber[0] != '7')))
+                {
+                    TempData["SignupError"] = "تحقق من رمز الدولة ورقم الجوال. للرقم الأردني اكتب 07 متبوعة بثمانية أرقام، أو اكتب الرقم بدون الصفر الأول.";
+                    return RedirectToAction("Auth");
+                }
+                internationalPhone = "+" + countryCode + nationalNumber;
+            }
             if (userName.Length is < 2 or > 100 || email.Length > 254 ||
                 !new EmailAddressAttribute().IsValid(email) || string.IsNullOrEmpty(password) ||
                 password.Length is < 8 or > 128 || dateOfBirth == default ||
-                dateOfBirth.Date > DateTime.Today || dateOfBirth.Date < DateTime.Today.AddYears(-120) ||
-                (phoneNumber?.Length ?? 0) > 30)
+                dateOfBirth.Date > DateTime.Today || dateOfBirth.Date < DateTime.Today.AddYears(-120))
             {
                 TempData["SignupError"] = "تحقق من الاسم والبريد وتاريخ الميلاد. يجب أن تكون كلمة المرور بين 8 و128 حرفاً.";
                 return RedirectToAction("Auth");
@@ -85,7 +110,7 @@ namespace DigitalPharma.MVC.Controllers
                 var account = new User
                 {
                     UserName = userName, Email = email, Password = string.Empty,
-                    PhoneNumber = phoneNumber?.Trim(), DateOfBirth = dateOfBirth.Date,
+                    PhoneNumber = internationalPhone, DateOfBirth = dateOfBirth.Date,
                     ProfileCompleted = false, IsDoctorApplicant = accountType == "doctor"
                 };
                 account.PasswordHash = _passwords.Hash(account, password);

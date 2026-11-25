@@ -1,0 +1,61 @@
+.medication-photo-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.medication-photo-field > input.medication-photo-input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    padding-left: 48px;
+}
+
+.medication-photo {
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    transform: translateY(-50%);
+}
+
+.medication-photo-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #c6d5ea;
+}
+
+.medication-photo-button:hover {
+    color: #fff;
+}
+
+.medication-photo-button:focus-visible {
+    outline: 2px solid #6ee7d2;
+    outline-offset: -5px;
+}
+
+.medication-photo-dialog {
+    max-width: calc(100vw - 2rem);
+    padding: 1rem;
+    border: 1px solid #64748b;
+    border-radius: .75rem;
+    background: #172438;
+    color: #f1f5f9;
+}
+
+.medication-photo-dialog[open] {
+    display: grid;
+    gap: .75rem;
+}
+
+.medication-photo-dialog::backdrop {
+    background: rgb(0 0 0 / 55%);
+}
+
+.medication-photo-status:not(:empty) {
+    margin-block: .5rem;
+    overflow-wrap: anywhere;
+}

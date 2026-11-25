@@ -160,8 +160,11 @@
                             <span class="lbl-dot dot-1"></span>
                             الدواء الأول
                         </label>
-                        <input type="text" name="drugName1" id="drug1"
-                               placeholder="مثال: Aspirin" required autocomplete="off" />
+                        <div class="medication-photo-field">
+                            <input class="medication-photo-input" type="text" name="drugName1" id="drug1"
+                                   placeholder="مثال: Aspirin" required autocomplete="off" />
+                            <partial name="_MedicationPhotoPicker" model='"drug1"' />
+                        </div>
                     </div>
                     <div class="vs-badge">VS</div>
                     <div class="drug-input-group">
@@ -169,8 +172,11 @@
                             <span class="lbl-dot dot-2"></span>
                             الدواء الثاني
                         </label>
-                        <input type="text" name="drugName2" id="drug2"
-                               placeholder="مثال: Warfarin" required autocomplete="off" />
+                        <div class="medication-photo-field">
+                            <input class="medication-photo-input" type="text" name="drugName2" id="drug2"
+                                   placeholder="مثال: Warfarin" required autocomplete="off" />
+                            <partial name="_MedicationPhotoPicker" model='"drug2"' />
+                        </div>
                     </div>
                 </div>
 

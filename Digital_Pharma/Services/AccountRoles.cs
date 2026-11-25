@@ -24,7 +24,10 @@ public static class AccountRoles
         });
     public static async Task<ClaimsPrincipal> PrincipalAsync(User user, PharmaDbContext db)
     {
-        var application = await db.Doctors.AsNoTracking().SingleOrDefaultAsync(d => d.UserId == user.Id);
+        var application = await db.Doctors.AsNoTracking()
+            .Where(d => d.UserId == user.Id)
+            .Select(d => new { d.Status, d.IsVerified })
+            .SingleOrDefaultAsync();
         var role = user.IsAdmin ? Admin :
             application?.Status == DoctorApplicationStatus.Approved && application.IsVerified ? Doctor :
             user.IsDoctorApplicant || application != null ? Applicant : Patient;
