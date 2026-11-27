@@ -199,7 +199,10 @@ if (args.Contains("--grant-admin"))
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler(errorApp => errorApp.Run(context =>
+        Results.Problem(title: "تعذّر تحميل الصفحة", statusCode: StatusCodes.Status500InternalServerError,
+            extensions: new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier })
+            .ExecuteAsync(context)));
     app.UseHsts();
 }
 
