@@ -1,0 +1,21 @@
+.name-suggestions-anchor { position: relative; }
+.name-suggestions {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    max-height: 16rem;
+    overflow-y: auto;
+    background: #172438;
+    color: #f1f5f9;
+    border: 1px solid #61728c;
+    border-radius: 10px;
+    box-shadow: 0 12px 28px #0006;
+}
+.name-suggestions [role="option"] {
+    cursor: pointer;
+    padding: .65rem .9rem;
+    overflow-wrap: anywhere;
+}
+.name-suggestions [role="option"]:hover,
+.name-suggestions [aria-selected="true"] { background: #1c4a54; }

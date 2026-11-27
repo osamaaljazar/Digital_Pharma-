@@ -112,7 +112,7 @@
         </div>
 
         <!-- Overall result -->
-        <div class="overall-card"
+        <div class="overall-card" data-speech-card
              style="background:@(sevColors[overallSev])18; border-color:@(sevColors[overallSev])">
             <div class="oc-icon"
                  style="background:@(sevColors[overallSev])22; color:@(sevColors[overallSev])">
@@ -165,7 +165,7 @@
             {
                 var rSev = r.Severity?.ToLower() ?? "safe";
                 if (!sevColors.ContainsKey(rSev)) rSev = "safe";
-                <div class="pair-card" style="border-right-color:@(sevColors[rSev])">
+                <div class="pair-card" data-speech-card style="border-right-color:@(sevColors[rSev])">
                     <div class="pc-header">
                         <div class="pc-drugs">
                             @r.Drug1

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 ﻿using Digital_Pharma.Models;
 using System.Text.Json;
 
@@ -37,43 +38,58 @@ namespace Digital_Pharma.Services
         }
 
         // ── Autocomplete suggestions ───────────────────────────────────────────
-        public async Task<List<string>> GetDrugSuggestionsAsync(string query)
+        public async Task<List<string>> GetDrugSuggestionsAsync(string query, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(query) || query.Length < 2)
-                return new List<string>();
+            var words = Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\p{Nd}]+")
+                .Select(match => match.Value).Take(6).ToArray();
+            if (words.Length == 0 || words.Sum(word => word.Length) < 2) return [];
 
-            string encoded = Uri.EscapeDataString(query);
-            string url = $"https://api.fda.gov/drug/label.json?search=openfda.brand_name:{encoded}*+openfda.generic_name:{encoded}*&limit=8";
+            var fields = new[] { "brand_name", "generic_name", "substance_name" };
+            var search = string.Join(" OR ", fields.Select(field =>
+                "(" + string.Join(" AND ", words.Select(word => $"openfda.{field}:{word}*")) + ")"));
+            var url = "https://api.fda.gov/drug/label.json?limit=20&search=" + Uri.EscapeDataString(search);
+            var labelsTask = ReadSuggestionsAsync<OpenFdaResponse>(url, cancellationToken);
+            var spellingTask = query.Length >= 4
+                ? ReadSuggestionsAsync<JsonElement>(
+                    "https://rxnav.nlm.nih.gov/REST/spellingsuggestions.json?name=" + Uri.EscapeDataString(query),
+                    cancellationToken)
+                : Task.FromResult(default(JsonElement));
+            await Task.WhenAll(labelsTask, spellingTask);
 
+            var data = await labelsTask;
+            var spelling = await spellingTask;
+            var corrections = spelling.ValueKind == JsonValueKind.Object &&
+                spelling.TryGetProperty("suggestionGroup", out var group) &&
+                group.TryGetProperty("suggestionList", out var list) &&
+                list.TryGetProperty("suggestion", out var names) && names.ValueKind == JsonValueKind.Array
+                ? names.EnumerateArray().Select(name => name.GetString()).OfType<string>()
+                : Enumerable.Empty<string>();
+
+            return (data?.Results ?? [])
+                .SelectMany(result => (result.OpenFda?.BrandName ?? [])
+                    .Concat(result.OpenFda?.GenericName ?? []).Concat(result.OpenFda?.SubstanceName ?? []))
+                .Concat(corrections)
+                .Where(name => !string.IsNullOrWhiteSpace(name) && name.Length <= 100 &&
+                    !name.Equals(query, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(name => name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(name => name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Take(16).ToList();
+        }
+
+        private async Task<T?> ReadSuggestionsAsync<T>(string url, CancellationToken cancellationToken)
+        {
             try
             {
-                var response = await _httpClient.GetAsync(url);
-                if (!response.IsSuccessStatusCode) return new List<string>();
+                using var response = await _httpClient.GetAsync(url, cancellationToken);
+                if (!response.IsSuccessStatusCode) return default;
 
-                var jsonString = await response.Content.ReadAsStringAsync();
-                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var data = JsonSerializer.Deserialize<OpenFdaResponse>(jsonString, options);
-
-                if (data?.Results == null) return new List<string>();
-
-                var suggestions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var r in data.Results)
-                {
-                    if (r.OpenFda?.BrandName != null)
-                        foreach (var n in r.OpenFda.BrandName) suggestions.Add(n);
-                    if (r.OpenFda?.GenericName != null)
-                        foreach (var n in r.OpenFda.GenericName) suggestions.Add(n);
-                }
-
-                return suggestions
-                    .Where(s => s.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(s => s)
-                    .Take(8)
-                    .ToList();
+                using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: cancellationToken);
             }
-            catch
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
             {
-                return new List<string>();
+                return default;
             }
         }
     }

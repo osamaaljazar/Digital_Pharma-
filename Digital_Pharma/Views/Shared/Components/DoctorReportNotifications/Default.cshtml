@@ -1,0 +1,8 @@
+@model int
+<div class="notification-host">
+ <a class="notification-bell @(Model > 0 ? "has-unread" : "")" asp-controller="Reports" asp-action="Inbox"
+    aria-label="التقارير الواردة: @Model جديدة" title="التقارير الواردة">
+  <i class="fa-regular fa-bell" aria-hidden="true"></i>
+  @if (Model > 0) { <span class="notification-count">@(Model > 9 ? "9+" : Model.ToString())</span> }
+ </a>
+</div>

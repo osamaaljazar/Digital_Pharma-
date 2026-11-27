@@ -11,6 +11,7 @@ using System.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
@@ -30,10 +31,13 @@ namespace DigitalPharma.MVC.Controllers
         private readonly PasswordResetEmailService _resetEmails;
         private readonly PatientAlertService _patientAlerts;
         private readonly IConfiguration _configuration;
+        private readonly ITimeLimitedDataProtector _emailChangeProtector;
+        private readonly ITimeLimitedDataProtector _signupProtector;
+        private const string SignupCookie = "DigitalPharma.EmailCheck";
         private int? CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
         public HomeController(PharmaDbContext context, OpenFdaService fdaService, GeminiAiService claudeService,
-            AccountPasswordService passwords, PasswordResetEmailService resetEmails, PatientAlertService patientAlerts, IConfiguration configuration)
+            AccountPasswordService passwords, PasswordResetEmailService resetEmails, PatientAlertService patientAlerts, IConfiguration configuration, IDataProtectionProvider protection)
         {
             _context = context;
             _passwords = passwords;
@@ -42,6 +46,8 @@ namespace DigitalPharma.MVC.Controllers
             _resetEmails = resetEmails;
             _patientAlerts = patientAlerts;
             _configuration = configuration;
+            _signupProtector = protection.CreateProtector("DigitalPharma.EmailCode.v1").ToTimeLimitedDataProtector();
+            _emailChangeProtector = protection.CreateProtector("DigitalPharma.AccountEmailChange.v1").ToTimeLimitedDataProtector();
         }
 
         // ─── Authentication ───────────────────────────────────────────────────
@@ -52,7 +58,7 @@ namespace DigitalPharma.MVC.Controllers
             if (CurrentUserId != null)
                 return User.IsInRole(AccountRoles.Admin) ? RedirectToAction("Index","Admin") :
                     User.IsInRole(AccountRoles.Doctor) ? RedirectToAction("Dashboard","Doctor") :
-                    User.IsInRole(AccountRoles.Applicant) ? RedirectToAction("Status","Doctor") : RedirectToAction("Index");
+                    User.IsInRole(AccountRoles.Applicant) ? RedirectToAction("Status","Doctor") : RedirectToAction("Index","Health");
             return View();
         }
 
@@ -64,70 +70,46 @@ namespace DigitalPharma.MVC.Controllers
                 _ => c
             }));
 
+        private static bool IsJordanianMobile(string number) =>
+            number.Length == 10 && number.StartsWith("07", StringComparison.Ordinal) && number.All(char.IsAsciiDigit);
+
         // Registration and login share an IP-based request limit.
         [HttpPost, AllowAnonymous, EnableRateLimiting("accounts")]
-        public async Task<IActionResult> SignUp(string userName, string email, string password,
-            string? phoneNumber, DateTime dateOfBirth, string accountType = "patient", string? phoneCountryCode = "962")
+        public async Task<IActionResult> SignUp(string? email, string? password,
+            string? confirmPassword, string accountType = "patient")
         {
             if (accountType is not ("patient" or "doctor")) return BadRequest();
             email = (email ?? "").Trim().ToLowerInvariant();
-            userName = (userName ?? "").Trim();
-            string? internationalPhone = null;
-            if (!string.IsNullOrEmpty(phoneNumber))
+            if (email.Length > 254 || !new EmailAddressAttribute().IsValid(email) ||
+                password is not { Length: >= 8 and <= 128 } || password != confirmPassword)
             {
-                var countryCode = NormalizePhoneDigits(phoneCountryCode ?? "");
-                var nationalNumber = NormalizePhoneDigits(phoneNumber);
-                if (countryCode == "962" && nationalNumber.StartsWith('0'))
-                    nationalNumber = nationalNumber[1..];
-
-                if (countryCode.Length is < 1 or > 3 || countryCode[0] == '0' ||
-                    nationalNumber.Length == 0 || countryCode.Length + nationalNumber.Length > 15 ||
-                    !countryCode.All(char.IsAsciiDigit) || !nationalNumber.All(char.IsAsciiDigit) ||
-                    (countryCode == "962" && (nationalNumber.Length != 9 || nationalNumber[0] != '7')))
-                {
-                    TempData["SignupError"] = "تحقق من رمز الدولة ورقم الجوال. للرقم الأردني اكتب 07 متبوعة بثمانية أرقام، أو اكتب الرقم بدون الصفر الأول.";
-                    return RedirectToAction("Auth");
-                }
-                internationalPhone = "+" + countryCode + nationalNumber;
-            }
-            if (userName.Length is < 2 or > 100 || email.Length > 254 ||
-                !new EmailAddressAttribute().IsValid(email) || string.IsNullOrEmpty(password) ||
-                password.Length is < 8 or > 128 || dateOfBirth == default ||
-                dateOfBirth.Date > DateTime.Today || dateOfBirth.Date < DateTime.Today.AddYears(-120))
-            {
-                TempData["SignupError"] = "تحقق من الاسم والبريد وتاريخ الميلاد. يجب أن تكون كلمة المرور بين 8 و128 حرفاً.";
-                return RedirectToAction("Auth");
+                TempData["SignupError"] = "تحقّق من البريد الإلكتروني وتطابق كلمتي المرور. استخدم من 8 إلى 128 حرفًا.";
+                return RedirectToAction(nameof(Auth));
             }
 
-            // Keep retries and the serializable email check/insert in one unit.
-            var confirmationBytes=RandomNumberGenerator.GetBytes(32);
-            var confirmationToken=WebEncoders.Base64UrlEncode(confirmationBytes);
             var user = await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 _context.ChangeTracker.Clear();
                 await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-                if (await _context.Users.AnyAsync(u => u.Email.ToLower() == email)) return null;
+                if (await _context.Users.AnyAsync(account => account.Email.ToLower() == email)) return null;
                 var account = new User
                 {
-                    UserName = userName, Email = email, Password = string.Empty,
-                    PhoneNumber = internationalPhone, DateOfBirth = dateOfBirth.Date,
-                    ProfileCompleted = false, IsDoctorApplicant = accountType == "doctor"
+                    UserName = "مستخدم", Email = email, DateOfBirth = new DateTime(1900, 1, 1),
+                    RequiresAccountCompletion = true, IsDoctorApplicant = accountType == "doctor"
                 };
                 account.PasswordHash = _passwords.Hash(account, password);
                 _context.Users.Add(account);
-                _context.EmailConfirmationTokens.Add(new(){User=account,TokenHash=SHA256.HashData(confirmationBytes),CreatedAt=DateTimeOffset.UtcNow,ExpiresAt=DateTimeOffset.UtcNow.AddHours(24)});
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return account;
             });
             if (user == null)
             {
-                TempData["SignupError"] = "تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كان لديك حساب.";
-                return RedirectToAction("Auth");
+                TempData["SignupError"] = "تعذّر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كان لديك حساب.";
+                return RedirectToAction(nameof(Auth));
             }
-            var confirmationUrl=BuildPublicUrl(nameof(ConfirmEmail),new{token=confirmationToken});
-            if(confirmationUrl!=null)await _resetEmails.SendConfirmationAsync(user.Email,confirmationUrl,HttpContext.RequestAborted);
-            return RedirectToAction(nameof(VerifyEmailNotice),new{email=user.Email});
+            await StartEmailCodeAsync(user, HttpContext.RequestAborted);
+            return RedirectToAction(nameof(VerifyEmailNotice));
         }
 
         [HttpPost, AllowAnonymous, EnableRateLimiting("accounts")]
@@ -145,9 +127,11 @@ namespace DigitalPharma.MVC.Controllers
             }
             if(!user.EmailConfirmed)
             {
-                TempData["LoginError"]="أكد بريدك الإلكتروني قبل تسجيل الدخول. يمكنك طلب رابط جديد.";
-                TempData["LoginEmail"]=normalizedEmail;
-                return RedirectToAction(nameof(VerifyEmailNotice),new{email=normalizedEmail});
+                user.Email = normalizedEmail;
+                var ticket = ReadSignupTicket();
+                if (ticket?.UserId != user.Id || ticket.SessionVersion != user.SessionVersion)
+                    await StartEmailCodeAsync(user, HttpContext.RequestAborted);
+                return RedirectToAction(nameof(VerifyEmailNotice));
             }
             if (verification == PasswordVerificationResult.SuccessRehashNeeded || !string.IsNullOrEmpty(user.Password))
             {
@@ -171,8 +155,114 @@ namespace DigitalPharma.MVC.Controllers
         [HttpGet, AllowAnonymous]
         public IActionResult ForgotPassword() => View();
 
-        [HttpGet,AllowAnonymous]
-        public IActionResult VerifyEmailNotice(string? email){ViewBag.Email=(email??"").Trim();return View();}
+        private sealed record SignupTicket(int UserId, int SessionVersion, int? TokenId, string Secret);
+
+        private SignupTicket? ReadSignupTicket()
+        {
+            if (!Request.Cookies.TryGetValue(SignupCookie, out var value)) return null;
+            try { return JsonSerializer.Deserialize<SignupTicket>(_signupProtector.Unprotect(value)); }
+            catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException) { return null; }
+        }
+
+        private static byte[] HashEmailCode(string secret, string code) =>
+            HMACSHA256.HashData(Convert.FromBase64String(secret), System.Text.Encoding.ASCII.GetBytes(code));
+
+        private async Task StartEmailCodeAsync(User user, CancellationToken cancellationToken)
+        {
+            var ticket = ReadSignupTicket();
+            if (ticket?.UserId != user.Id || ticket.SessionVersion != user.SessionVersion)
+                ticket = new SignupTicket(user.Id, user.SessionVersion, null, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+            var code = RandomNumberGenerator.GetInt32(1000000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+            var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            var hash = HashEmailCode(secret, code);
+            var entry = await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                _context.ChangeTracker.Clear();
+                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                var now = DateTimeOffset.UtcNow;
+                if (await _context.EmailConfirmationTokens.AnyAsync(item =>
+                    item.UserId == user.Id && item.CreatedAt > now.AddMinutes(-1), cancellationToken))
+                    return null;
+                var pending = _context.EmailConfirmationTokens.Where(item => item.UserId == user.Id && item.UsedAt == null);
+                await pending.ExecuteUpdateAsync(update => update.SetProperty(item => item.UsedAt, (DateTimeOffset?)now), cancellationToken);
+                var token = new EmailConfirmationToken { UserId = user.Id, TokenHash = hash, CreatedAt = now, ExpiresAt = now.AddMinutes(10) };
+                _context.EmailConfirmationTokens.Add(token);
+                await _context.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                return token;
+            });
+            if (entry != null)
+            {
+                ticket = ticket with { TokenId = entry.Id, Secret = secret };
+                if (!await _resetEmails.SendEmailCodeAsync(user.Email, code, cancellationToken))
+                    TempData["CodeError"] = "تعذّر إرسال الرمز. جرّب إعادة الإرسال بعد دقيقة.";
+            }
+            else
+                TempData["CodeError"] = "يمكنك طلب رمز جديد بعد دقيقة من آخر إرسال.";
+
+            Response.Cookies.Append(SignupCookie, _signupProtector.Protect(JsonSerializer.Serialize(ticket), TimeSpan.FromHours(1)),
+                new CookieOptions { HttpOnly = true, Secure = Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromHours(1) });
+        }
+
+        [HttpGet, AllowAnonymous]
+        public async Task<IActionResult> VerifyEmailNotice()
+        {
+            var ticket = ReadSignupTicket();
+            if (ticket == null) return RedirectToAction(nameof(Auth));
+            var email = await _context.Users.Where(u => u.Id == ticket.UserId && !u.EmailConfirmed && u.SessionVersion == ticket.SessionVersion)
+                .Select(u => u.Email).SingleOrDefaultAsync();
+            if (email == null) return RedirectToAction(nameof(Auth));
+            ViewData["AuthStep"] = "verify";
+            ViewData["VerificationEmail"] = email;
+            return View("Auth");
+        }
+
+        [HttpPost, AllowAnonymous, EnableRateLimiting("emailCode")]
+        public async Task<IActionResult> VerifyEmailCode(string? code, CancellationToken cancellationToken)
+        {
+            var ticket = ReadSignupTicket();
+            if (ticket == null) return RedirectToAction(nameof(Auth));
+            code = NormalizePhoneDigits(code?.Trim() ?? "");
+            if (ticket.TokenId is not int tokenId || code.Length != 6 || !code.All(char.IsAsciiDigit))
+            {
+                TempData["CodeError"] = "أدخل رمز التحقق المكوّن من ستة أرقام.";
+                return RedirectToAction(nameof(VerifyEmailNotice));
+            }
+
+            var hash = HashEmailCode(ticket.Secret, code);
+            var confirmed = await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                _context.ChangeTracker.Clear();
+                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                var entry = await _context.EmailConfirmationTokens.Include(t => t.User).SingleOrDefaultAsync(t =>
+                    t.Id == tokenId && t.UserId == ticket.UserId && !t.User.EmailConfirmed &&
+                    t.User.SessionVersion == ticket.SessionVersion && t.UsedAt == null && t.ExpiresAt > DateTimeOffset.UtcNow &&
+                    t.CodeAttempts < 5 && (t.User.LockoutEnd == null || t.User.LockoutEnd <= DateTimeOffset.UtcNow), cancellationToken);
+                if (entry == null) return false;
+                entry.CodeAttempts++;
+                var matches = CryptographicOperations.FixedTimeEquals(hash, entry.TokenHash);
+                if (matches)
+                {
+                    entry.UsedAt = DateTimeOffset.UtcNow;
+                    entry.User.EmailConfirmed = true;
+                    entry.User.SessionVersion++;
+                }
+                await _context.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                return matches;
+            });
+            if (!confirmed)
+            {
+                TempData["CodeError"] = "الرمز غير صحيح أو لم يعد صالحًا. تحقّق منه أو اطلب رمزًا جديدًا.";
+                return RedirectToAction(nameof(VerifyEmailNotice));
+            }
+
+            Response.Cookies.Delete(SignupCookie);
+            var user = await AccountRoles.AuthenticationFields(_context.Users.AsNoTracking().Where(u => u.Id == ticket.UserId))
+                .SingleAsync(cancellationToken);
+            await SignInUserAsync(user);
+            return await LandingAsync(user);
+        }
 
         [HttpGet,AllowAnonymous]
         public async Task<IActionResult> ConfirmEmail(string? token,CancellationToken cancellationToken)
@@ -183,7 +273,7 @@ namespace DigitalPharma.MVC.Controllers
                 await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
                 var now = DateTimeOffset.UtcNow;
                 var validTokens = _context.EmailConfirmationTokens
-                    .Where(t => t.TokenHash == hash && t.UsedAt == null && t.ExpiresAt > now);
+                    .Where(t => t.TokenHash == hash && t.UsedAt == null && t.ExpiresAt > now && !t.User.EmailConfirmed);
                 var userId = await validTokens.Select(t => (int?)t.UserId).SingleOrDefaultAsync(cancellationToken);
                 if (userId == null || await validTokens.ExecuteUpdateAsync(
                     setters => setters.SetProperty(t => t.UsedAt, now), cancellationToken) != 1)
@@ -203,26 +293,18 @@ namespace DigitalPharma.MVC.Controllers
             return await LandingAsync(user);
         }
 
-        [HttpPost,AllowAnonymous,EnableRateLimiting("passwordRecovery")]
-        public async Task<IActionResult> ResendEmailConfirmation(string email,CancellationToken cancellationToken)
+        [HttpPost, AllowAnonymous, EnableRateLimiting("emailCode")]
+        public async Task<IActionResult> ResendEmailConfirmation(CancellationToken cancellationToken)
         {
-            var normalized=(email??"").Trim().ToLowerInvariant();
-            if(normalized.Length<=254 && new EmailAddressAttribute().IsValid(normalized))
-            {
-                var user = await _context.Users.Where(u => u.Email.ToLower() == normalized)
-                    .Select(u => new { u.Id, u.Email, u.EmailConfirmed, u.LockoutEnd })
-                    .SingleOrDefaultAsync(cancellationToken);
-                if(user!=null && !user.EmailConfirmed && (user.LockoutEnd==null||user.LockoutEnd<=DateTimeOffset.UtcNow))
-                {
-                    var raw=RandomNumberGenerator.GetBytes(32);var encoded=WebEncoders.Base64UrlEncode(raw);
-                    var entry=new EmailConfirmationToken{UserId=user.Id,TokenHash=SHA256.HashData(raw),CreatedAt=DateTimeOffset.UtcNow,ExpiresAt=DateTimeOffset.UtcNow.AddHours(24)};
-                    _context.EmailConfirmationTokens.Add(entry);await _context.SaveChangesAsync(cancellationToken);
-                    var url=BuildPublicUrl(nameof(ConfirmEmail),new{token=encoded});
-                    if(url==null||!await _resetEmails.SendConfirmationAsync(user.Email,url,cancellationToken)){_context.EmailConfirmationTokens.Remove(entry);await _context.SaveChangesAsync(cancellationToken);}
-                }
-            }
-            TempData["VerifyEmailMessage"]="إذا كان الحساب بانتظار التأكيد، أرسلنا رابطاً جديداً.";
-            return RedirectToAction(nameof(VerifyEmailNotice),new{email=normalized});
+            var ticket = ReadSignupTicket();
+            if (ticket == null) return RedirectToAction(nameof(Auth));
+            var now = DateTimeOffset.UtcNow;
+            var user = await _context.Users.AsNoTracking().SingleOrDefaultAsync(u =>
+                u.Id == ticket.UserId && !u.EmailConfirmed && u.SessionVersion == ticket.SessionVersion &&
+                (u.LockoutEnd == null || u.LockoutEnd <= now), cancellationToken);
+            if (user == null) return RedirectToAction(nameof(Auth));
+            await StartEmailCodeAsync(user, cancellationToken);
+            return RedirectToAction(nameof(VerifyEmailNotice));
         }
 
         [HttpPost, AllowAnonymous, EnableRateLimiting("passwordRecovery")]
@@ -231,27 +313,30 @@ namespace DigitalPharma.MVC.Controllers
             var normalizedEmail = (email ?? "").Trim().ToLowerInvariant();
             if (normalizedEmail.Length <= 254 && new EmailAddressAttribute().IsValid(normalizedEmail))
             {
-                var user = await _context.Users.SingleOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, cancellationToken);
-                if (user != null && (user.LockoutEnd == null || user.LockoutEnd <= DateTimeOffset.UtcNow))
+                var encodedToken = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+                var resetUrl = BuildPublicUrl(nameof(ResetPassword), new { token = encodedToken });
+                if (resetUrl != null && TryHashResetToken(encodedToken, out var hash))
                 {
-                    var rawToken = RandomNumberGenerator.GetBytes(32);
-                    var encodedToken = WebEncoders.Base64UrlEncode(rawToken);
-                    var token = new PasswordResetToken
+                    var token = await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
                     {
-                        UserId = user.Id,
-                        TokenHash = SHA256.HashData(rawToken),
-                        CreatedAt = DateTimeOffset.UtcNow,
-                        ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30)
-                    };
-                    _context.PasswordResetTokens.Add(token);
-                    await _context.SaveChangesAsync(cancellationToken);
+                        _context.ChangeTracker.Clear();
+                        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                        var user = await _context.Users.SingleOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, cancellationToken);
+                        var now = DateTimeOffset.UtcNow;
+                        if (user == null || user.LockoutEnd > now) return null;
 
-                    var configuredBase = _configuration["App:PublicBaseUrl"]?.TrimEnd('/');
-                    var relativePath = Url.Action(nameof(ResetPassword), "Home", new { token = encodedToken });
-                    var resetUrl = Uri.TryCreate(configuredBase, UriKind.Absolute, out var baseUri) && relativePath != null
-                        ? new Uri(baseUri, relativePath).AbsoluteUri : null;
-                    var delivered = resetUrl != null && await _resetEmails.SendAsync(user.Email, resetUrl, cancellationToken);
-                    if (!delivered)
+                        var reset = new PasswordResetToken
+                        {
+                            UserId = user.Id, TokenHash = hash, CreatedAt = now,
+                            ExpiresAt = now.AddMinutes(30)
+                        };
+                        _context.PasswordResetTokens.Add(reset);
+                        await _context.SaveChangesAsync(cancellationToken);
+                        await transaction.CommitAsync(cancellationToken);
+                        return reset;
+                    });
+
+                    if (token != null && !await _resetEmails.SendAsync(normalizedEmail, resetUrl, cancellationToken))
                     {
                         _context.PasswordResetTokens.Remove(token);
                         await _context.SaveChangesAsync(cancellationToken);
@@ -267,19 +352,28 @@ namespace DigitalPharma.MVC.Controllers
         [HttpGet, AllowAnonymous]
         public async Task<IActionResult> ResetPassword(string? token, CancellationToken cancellationToken)
         {
-            if (!TryHashResetToken(token, out var hash) || !await ActiveResetToken(hash).AnyAsync(cancellationToken))
+            if (!TryHashResetToken(token, out var hash))
                 return View("ResetPasswordInvalid");
+            var email = await ActiveResetToken(hash).Select(t => t.User.Email).SingleOrDefaultAsync(cancellationToken);
+            if (email == null) return View("ResetPasswordInvalid");
             ViewBag.Token = token;
+            ViewBag.ResetEmail = email;
             return View();
         }
 
         [HttpPost, AllowAnonymous, EnableRateLimiting("passwordRecovery")]
         public async Task<IActionResult> ResetPassword(string token, string password, string confirmPassword, CancellationToken cancellationToken)
         {
-            if (password != confirmPassword || password.Length is < 8 or > 128 || !TryHashResetToken(token, out var hash))
+            if (!TryHashResetToken(token, out var hash)) return View("ResetPasswordInvalid");
+            if (string.IsNullOrEmpty(password) || password.Length is < 8 or > 128 || password != confirmPassword)
             {
+                var email = await ActiveResetToken(hash).Select(t => t.User.Email).SingleOrDefaultAsync(cancellationToken);
+                if (email == null) return View("ResetPasswordInvalid");
                 ViewBag.Token = token;
-                ViewBag.Error = "تحقق من تطابق كلمتي المرور وأن طولها بين 8 و128 حرفاً.";
+                ViewBag.ResetEmail = email;
+                ViewBag.Error = string.IsNullOrEmpty(password) || password.Length is < 8 or > 128
+                    ? "اكتب كلمة مرور بين 8 و128 حرفًا."
+                    : "كلمتا المرور غير متطابقتين. اكتبهما مرة أخرى.";
                 return View();
             }
 
@@ -292,6 +386,7 @@ namespace DigitalPharma.MVC.Controllers
             var activeTokens = await _context.PasswordResetTokens.Where(t => t.UserId == reset.UserId && t.UsedAt == null).ToListAsync(cancellationToken);
             foreach (var item in activeTokens) item.UsedAt = now;
             await _context.SaveChangesAsync(cancellationToken);
+            TempData["LoginEmail"] = reset.User.Email;
             TempData["RecoverySuccess"] = "تم تعيين كلمة المرور الجديدة. يمكنك تسجيل الدخول الآن.";
             return RedirectToAction(nameof(Auth));
         }
@@ -333,6 +428,7 @@ namespace DigitalPharma.MVC.Controllers
 
         private async Task<IActionResult> LandingAsync(User user)
         {
+            if (user.RequiresAccountCompletion) return RedirectToAction(nameof(CompleteAccount));
             var principal=await AccountRoles.PrincipalAsync(user,_context);
             if(principal.IsInRole(AccountRoles.Admin)) return RedirectToAction("Index","Admin");
             if(principal.IsInRole(AccountRoles.Doctor)) return RedirectToAction("Dashboard","Doctor");
@@ -340,18 +436,67 @@ namespace DigitalPharma.MVC.Controllers
                 return await _context.Doctors.AsNoTracking().AnyAsync(d=>d.UserId==user.Id)
                     ? RedirectToAction("Status","Doctor")
                     : RedirectToAction("Apply","Doctor");
-            return user.ProfileCompleted ? RedirectToAction("Index") : RedirectToAction("ProfileSetup");
+            return RedirectToAction("Index","Health");
         }
         public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
             var action=context.ActionDescriptor.RouteValues["action"];
-            var publicOrAccountActions=new[] { "Auth", "Login", "SignUp", "Logout", "ForgotPassword", "ForgotPasswordConfirmation", "ResetPassword", "ViewShared", "DoctorInfo", "Error" };
+            var publicOrAccountActions=new[] { "Auth", "Login", "SignUp", "VerifyEmailNotice", "VerifyEmailCode", "ResendEmailConfirmation", "CompleteAccount", "Logout", "ForgotPassword", "ForgotPasswordConfirmation", "ResetPassword", "ViewShared", "DoctorInfo", "Error" };
             if(User.Identity?.IsAuthenticated==true && !User.IsInRole(AccountRoles.Patient) && !publicOrAccountActions.Contains(action))
             {
                 var account=await AccountRoles.AuthenticationFields(_context.Users.AsNoTracking().Where(u=>u.Id==CurrentUserId)).SingleAsync();
                 context.Result=await LandingAsync(account); return;
             }
             await next();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CompleteAccount()
+        {
+            if (CurrentUserId is not int userId) return RedirectToAction(nameof(Auth));
+            var user = await _context.Users.SingleAsync(u => u.Id == userId);
+            if (!user.RequiresAccountCompletion) return await LandingAsync(user);
+            ViewData["AuthStep"] = "complete";
+            return View("Auth");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CompleteAccount(string? userName, string? phoneNumber, string? phoneCountryCode,
+            DateTime dateOfBirth, string? gender, bool acceptsMedicationResponsibility)
+        {
+            if (CurrentUserId is not int userId) return RedirectToAction(nameof(Auth));
+            var user = await _context.Users.SingleAsync(u => u.Id == userId);
+            if (!user.RequiresAccountCompletion) return await LandingAsync(user);
+            userName = userName?.Trim();
+            var country = NormalizePhoneDigits(phoneCountryCode?.Trim() ?? "962");
+            var phone = NormalizePhoneDigits(phoneNumber?.Trim() ?? "");
+            var today = DoseSchedule.Now.Date;
+            if (!ModelState.IsValid || userName is not { Length: >= 2 and <= 100 } ||
+                country.Length is < 1 or > 3 || country[0] == '0' || !country.All(char.IsAsciiDigit) ||
+                phone.Length == 0 || phone.Length + country.Length > 15 || !phone.All(char.IsAsciiDigit) ||
+                (country == "962" && !IsJordanianMobile(phone)) ||
+                dateOfBirth < today.AddYears(-120) || dateOfBirth > today ||
+                gender is not ("male" or "female") || !acceptsMedicationResponsibility)
+            {
+                TempData["CompletionError"] = "أكمل جميع الحقول وحدّد مربع التعهّد. للرقم الأردني، اكتب 10 أرقام تبدأ بـ 07.";
+                ViewData["AuthStep"] = "complete";
+                return View("Auth");
+            }
+
+            user.UserName = userName;
+            user.PhoneNumber = "+" + country + (country == "962" ? phone[1..] : phone);
+            user.DateOfBirth = dateOfBirth.Date;
+            user.Gender = gender;
+            user.RequiresAccountCompletion = false;
+            user.ProfileCompleted = true;
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["CompletionError"] = "تغيّرت بيانات الحساب. حاول مرة أخرى.";
+                return RedirectToAction(nameof(CompleteAccount));
+            }
+            await SignInUserAsync(user);
+            return await LandingAsync(user);
         }
 
         [HttpGet]
@@ -564,10 +709,33 @@ namespace DigitalPharma.MVC.Controllers
 
         // ─── Drug Info Page ────────────────────────────────────────────────────
         [HttpGet]
-        public async Task<IActionResult> DrugInfo(string name)
+        public async Task<IActionResult> DrugInfo(string? name, bool history = false, int? inquiryId = null, int page = 1)
         {
             var userId = CurrentUserId;
             if (userId == null) return RedirectToAction("Auth");
+
+            var inquiries = _context.DrugInquiries.AsNoTracking().Where(inquiry => inquiry.UserId == userId.Value);
+            if (history)
+            {
+                const int pageSize = 24;
+                page = Math.Clamp(page, 1, 10000);
+                var entries = await inquiries.OrderByDescending(inquiry => inquiry.Id)
+                    .Skip((page - 1) * pageSize)
+                    .Select(inquiry => new DrugInquiry { Id = inquiry.Id, DrugName = inquiry.DrugName, CreatedAt = inquiry.CreatedAt })
+                    .Take(pageSize + 1).ToListAsync(HttpContext.RequestAborted);
+                ViewData["DrugInquiries"] = entries.Take(pageSize).ToList();
+                ViewData["DrugInquiryPage"] = page;
+                ViewData["DrugInquiryHasMore"] = entries.Count > pageSize;
+                return View(new DrugInfoResult { Success = false });
+            }
+            if (inquiryId.HasValue)
+            {
+                var snapshot = await inquiries.Where(inquiry => inquiry.Id == inquiryId.Value)
+                    .Select(inquiry => inquiry.ResultJson).SingleOrDefaultAsync(HttpContext.RequestAborted);
+                if (snapshot == null) return NotFound();
+                ViewData["ViewingDrugInquiry"] = true;
+                return View(JsonSerializer.Deserialize<DrugInfoResult>(snapshot));
+            }
 
             if (string.IsNullOrWhiteSpace(name))
                 return View(new DrugInfoResult { QueryName = "", Success = false, ErrorMessage = "يرجى إدخال اسم دواء" });
@@ -658,17 +826,25 @@ namespace DigitalPharma.MVC.Controllers
             if (!result.Success)
                 result.ErrorMessage = "تعذر الحصول على معلومات موثوقة حالياً. حاول لاحقاً أو استشر صيدلانياً.";
 
+            _context.DrugInquiries.Add(new DrugInquiry
+            {
+                UserId = userId.Value,
+                DrugName = name,
+                CreatedAt = result.EvaluatedAt,
+                ResultJson = JsonSerializer.Serialize(result)
+            });
+            await _context.SaveChangesAsync(HttpContext.RequestAborted);
             return View(result);
         }
 
         // ─── Drug Autocomplete (AJAX) ──────────────────────────────────────────
         [HttpGet]
-        public async Task<IActionResult> DrugSuggest(string q)
+        public async Task<IActionResult> DrugSuggest(string? q, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(q) || q.Length < 2)
+            if (q?.Trim() is not { Length: >= 2 and <= 100 } term)
                 return Json(new List<string>());
 
-            var suggestions = await _fdaService.GetDrugSuggestionsAsync(q);
+            var suggestions = await _fdaService.GetDrugSuggestionsAsync(term, cancellationToken);
             return Json(suggestions);
         }
 
@@ -963,14 +1139,39 @@ namespace DigitalPharma.MVC.Controllers
                 .Take(1000)
                 .ToListAsync();
             var grouped=searches.GroupBy(s=>s.CheckGroupId.HasValue?$"group:{s.CheckGroupId}":$"legacy:{s.Id}")
-                .Select(g=>new InteractionHistoryGroup {
-                    Key=g.Key,Kind=g.Any(s=>s.CheckKind=="multi")?"multi":"pair",Results=g.OrderByDescending(s=>s.SearchDate).ToList(),
-                    Severity=OverallSeverity(g.Select(s=>s.Severity)),
-                    EvidenceStatus=g.All(s=>s.EvidenceStatus=="complete")?"complete":g.Any(s=>s.EvidenceStatus=="unavailable")?"unavailable":g.Any(s=>s.EvidenceStatus=="partial")?"partial":"legacy",
-                    EvaluatedAt=g.Max(s=>s.EvaluatedAt??new DateTimeOffset(s.SearchDate))
-                }).OrderByDescending(g=>g.EvaluatedAt).ToList();
+                .Select(BuildHistoryGroup).OrderByDescending(g=>g.EvaluatedAt).ToList();
             const int size=20;var pageGroups=grouped.Skip((page-1)*size).Take(size+1).ToList();
             return View(new InteractionHistoryPage {Page=page,HasNext=pageGroups.Count>size,Groups=pageGroups.Take(size).ToList()});
+        }
+
+        [HttpGet, Authorize(Roles = AccountRoles.Patient)]
+        public async Task<IActionResult> HistoryResult(int id, int page = 1, CancellationToken cancellationToken = default)
+        {
+            if (CurrentUserId is not int userId) return RedirectToAction(nameof(Auth));
+            var owned = _context.Searches.AsNoTracking().Where(search => search.UserId == userId);
+            var selected = await owned.SingleOrDefaultAsync(search => search.Id == id, cancellationToken);
+            if (selected == null) return NotFound();
+
+            var results = selected.CheckGroupId is Guid groupId
+                ? await owned.Where(search => search.CheckGroupId == groupId).ToListAsync(cancellationToken)
+                : [selected];
+            ViewData["HistoryPage"] = Math.Clamp(page, 1, 100000);
+            return View(BuildHistoryGroup(results));
+        }
+
+        private static InteractionHistoryGroup BuildHistoryGroup(IEnumerable<Search> rows)
+        {
+            var results = rows.OrderByDescending(row => row.SearchDate).ThenByDescending(row => row.Id).ToList();
+            return new InteractionHistoryGroup
+            {
+                Kind = results.Any(row => row.CheckKind == "multi") ? "multi" : "pair",
+                Results = results,
+                Severity = OverallSeverity(results.Select(row => row.Severity)),
+                EvidenceStatus = results.All(row => row.EvidenceStatus == "complete") ? "complete"
+                    : results.Any(row => row.EvidenceStatus == "unavailable") ? "unavailable"
+                    : results.Any(row => row.EvidenceStatus == "partial") ? "partial" : "legacy",
+                EvaluatedAt = results.Max(row => row.EvaluatedAt ?? new DateTimeOffset(row.SearchDate))
+            };
         }
 
         // ─── Account / Dashboard ───────────────────────────────────────────────
@@ -1040,7 +1241,178 @@ namespace DigitalPharma.MVC.Controllers
         }
 
         [HttpPost]
-        public IActionResult UpdateProfile() => RedirectToAction("Index","Health");
+        public async Task<IActionResult> UpdateProfile(string? userName, string? phoneNumber,
+            DateTime dateOfBirth, string? gender, bool? isPregnant, string? version)
+        {
+            if (CurrentUserId is not int userId) return RedirectToAction("Auth");
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null) return RedirectToAction("Auth");
+
+            userName = userName?.Trim();
+            phoneNumber = NormalizePhoneDigits(phoneNumber?.Trim() ?? "");
+            var savedPhone = PhoneForSettings(user.PhoneNumber);
+            if (phoneNumber.Length != 0 && phoneNumber != savedPhone && !IsJordanianMobile(phoneNumber))
+                return SettingsError("اكتب رقم جوال أردنيًا من 10 أرقام يبدأ بـ 07.");
+
+            if (!ModelState.IsValid || userName is not { Length: >= 2 and <= 100 } ||
+                dateOfBirth.Date < DateTime.Today.AddYears(-120) || dateOfBirth.Date > DateTime.Today ||
+                gender is not ("male" or "female"))
+            {
+                TempData["AccountEditError"] = "تحقق من الاسم ورقم الجوال وتاريخ الميلاد، واختر الجنس.";
+                return RedirectToAction(nameof(Settings));
+            }
+
+            if (version != Convert.ToBase64String(user.HealthRowVersion))
+            {
+                TempData["AccountEditError"] = "تغيّرت معلومات حسابك. راجع القيم الحالية وأعد المحاولة.";
+                return RedirectToAction(nameof(Settings));
+            }
+
+            user.UserName = userName;
+            if (phoneNumber != savedPhone)
+                user.PhoneNumber = phoneNumber.Length == 0 ? null : "+962" + phoneNumber[1..];
+            user.DateOfBirth = dateOfBirth.Date;
+            user.Gender = gender;
+            user.IsPregnant = gender == "female" ? isPregnant : null;
+            user.HealthUpdatedAt = DateTimeOffset.UtcNow;
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["AccountEditError"] = "تغيّرت معلومات حسابك. راجع القيم الحالية وأعد المحاولة.";
+                return RedirectToAction(nameof(Settings));
+            }
+            await SignInUserAsync(user);
+            TempData["AccountEditSuccess"] = "تم حفظ معلومات الحساب.";
+            return RedirectToAction(nameof(Settings));
+        }
+
+        private static string PhoneForSettings(string? phone) =>
+            phone?.StartsWith("+9627", StringComparison.Ordinal) == true && phone.Length == 13
+                ? "0" + phone[4..] : phone?.TrimStart('+') ?? "";
+
+        [HttpGet]
+        public async Task<IActionResult> Settings()
+        {
+            var user = await _context.Users.FindAsync(CurrentUserId);
+            if (user == null) return RedirectToAction(nameof(Auth));
+            ViewData["SettingsPhone"] = PhoneForSettings(user.PhoneNumber);
+            return View(user);
+        }
+
+        [HttpPost, EnableRateLimiting("accounts")]
+        public async Task<IActionResult> ChangeAccountPassword(string? currentPassword, string? password,
+            string? confirmPassword, CancellationToken cancellationToken)
+        {
+            var user = await _context.Users.FindAsync(CurrentUserId);
+            if (user == null) return RedirectToAction(nameof(Auth));
+            if (!VerifyCurrentPassword(user, currentPassword))
+                return SettingsError("كلمة المرور الحالية غير صحيحة.");
+            if (password is not { Length: >= 8 and <= 128 } || password != confirmPassword)
+                return SettingsError("اكتب كلمة مرور من 8 إلى 128 حرفًا، ثم أكّدها.");
+
+            user.PasswordHash = _passwords.Hash(user, password);
+            user.Password = string.Empty;
+            user.SessionVersion++;
+            await InvalidatePasswordResetLinksAsync(user.Id, cancellationToken);
+            try { await _context.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateConcurrencyException) { return SettingsError("تغيّرت بيانات الحساب. أعد المحاولة."); }
+
+            await SignInUserAsync(user);
+            TempData["AccountEditSuccess"] = "تم تغيير كلمة المرور.";
+            return RedirectToAction(nameof(Settings));
+        }
+
+        [HttpPost, EnableRateLimiting("passwordRecovery")]
+        public async Task<IActionResult> RequestEmailChange(string? email, string? currentPassword, CancellationToken cancellationToken)
+        {
+            var user = await _context.Users.FindAsync(CurrentUserId);
+            if (user == null) return RedirectToAction(nameof(Auth));
+            if (!VerifyCurrentPassword(user, currentPassword))
+                return SettingsError("كلمة المرور الحالية غير صحيحة.");
+
+            email = email?.Trim().ToLowerInvariant();
+            if (email is not { Length: > 0 and <= 254 } || !new EmailAddressAttribute().IsValid(email))
+                return SettingsError("اكتب بريدًا إلكترونيًا صالحًا.");
+            if (await _context.Users.AnyAsync(u => u.Email.ToLower() == email, cancellationToken))
+                return SettingsError("استخدم عنوان بريد مختلفًا وغير مرتبط بحساب آخر.");
+
+            var token = _emailChangeProtector.Protect(
+                JsonSerializer.Serialize(new PendingEmailChange(user.Id, user.SessionVersion, email)), TimeSpan.FromMinutes(30));
+            var url = BuildPublicUrl(nameof(ConfirmEmailChange), new { token });
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var confirmationUri) ||
+                (confirmationUri.Scheme != Uri.UriSchemeHttps && !confirmationUri.IsLoopback) ||
+                !await _resetEmails.SendEmailChangeAsync(email, confirmationUri.AbsoluteUri, cancellationToken))
+                return SettingsError("تعذّر إرسال رابط تأكيد البريد. حاول لاحقًا.");
+
+            TempData["AccountEditSuccess"] = "أرسلنا رابط تأكيد إلى البريد الجديد. افتحه وأنت مسجّل الدخول بالحساب نفسه.";
+            return RedirectToAction(nameof(Settings));
+        }
+
+        [HttpGet]
+        public IActionResult ConfirmEmailChange(string? token)
+        {
+            var change = ReadPendingEmailChange(token);
+            if (change == null) return SettingsError("رابط تأكيد البريد غير صالح لهذا الحساب أو انتهت مدته.");
+            return View(model: token);
+        }
+
+        [HttpPost, ActionName(nameof(ConfirmEmailChange)), EnableRateLimiting("accounts")]
+        public async Task<IActionResult> ApplyEmailChange(string? token, CancellationToken cancellationToken)
+        {
+            var change = ReadPendingEmailChange(token);
+            if (change == null) return SettingsError("رابط تأكيد البريد غير صالح لهذا الحساب أو انتهت مدته.");
+
+            return await _context.Database.CreateExecutionStrategy().ExecuteAsync<IActionResult>(async () =>
+            {
+                _context.ChangeTracker.Clear();
+                await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                var user = await _context.Users.SingleOrDefaultAsync(u => u.Id == change.UserId, cancellationToken);
+                if (user == null || user.SessionVersion != change.SessionVersion)
+                    return SettingsError("انتهت صلاحية رابط تأكيد البريد. اطلب رابطًا جديدًا.");
+                if (await _context.Users.AnyAsync(u => u.Email.ToLower() == change.Email, cancellationToken))
+                    return SettingsError("هذا البريد غير متاح. اختر بريدًا آخر.");
+
+                user.Email = change.Email;
+                user.EmailConfirmed = true;
+                user.SessionVersion++;
+                await InvalidatePasswordResetLinksAsync(user.Id, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                await SignInUserAsync(user);
+                TempData["AccountEditSuccess"] = "تم تأكيد البريد الإلكتروني الجديد.";
+                return RedirectToAction(nameof(Settings));
+            });
+        }
+
+        private sealed record PendingEmailChange(int UserId, int SessionVersion, string Email);
+
+        private PendingEmailChange? ReadPendingEmailChange(string? token)
+        {
+            if (token is not { Length: > 0 and <= 2048 }) return null;
+            try
+            {
+                var change = JsonSerializer.Deserialize<PendingEmailChange>(_emailChangeProtector.Unprotect(token));
+                return change?.UserId == CurrentUserId ? change : null;
+            }
+            catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException) { return null; }
+        }
+
+        private bool VerifyCurrentPassword(User user, string? password) =>
+            password is { Length: > 0 and <= 128 } && _passwords.Verify(user, password) != PasswordVerificationResult.Failed;
+
+        private async Task InvalidatePasswordResetLinksAsync(int userId, CancellationToken cancellationToken)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var tokens = await _context.PasswordResetTokens.Where(t => t.UserId == userId && t.UsedAt == null)
+                .ToListAsync(cancellationToken);
+            foreach (var token in tokens) token.UsedAt = now;
+        }
+
+        private IActionResult SettingsError(string message)
+        {
+            TempData["AccountEditError"] = message;
+            return RedirectToAction(nameof(Settings));
+        }
 
         // Compatibility route: old links lead to the reviewed application workflow.
         [HttpGet]
@@ -1110,7 +1482,7 @@ namespace DigitalPharma.MVC.Controllers
             if (!el.TryGetProperty(prop, out var value)) return fallback;
             return value.ValueKind switch
             {
-                JsonValueKind.String => value.GetString() ?? fallback,
+                JsonValueKind.String => ArabicAnalysisText.Normalize(value.GetString() ?? fallback),
                 JsonValueKind.Array => string.Join("، ", value.EnumerateArray()
                     .Select(item => item.ValueKind == JsonValueKind.String
                         ? item.GetString()

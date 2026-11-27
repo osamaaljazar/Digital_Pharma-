@@ -30,6 +30,7 @@ public class TreatmentController(PharmaDbContext db,IDrugLabelClient labels):Con
   if(!await Allowed(input.LinkId).AnyAsync(ct))return NotFound();
   if(input.OperationId==Guid.Empty)ModelState.AddModelError("","معرف العملية مفقود؛ أعد فتح النموذج.");
   if(input.Status=="active" && (!input.DoseAmount.HasValue || string.IsNullOrEmpty(input.DoseUnit)))ModelState.AddModelError("","أدخل الجرعة ووحدتها عند إضافة العلاج أو استئنافه.");
+  if(input.ScheduleKind=="as_needed" && string.IsNullOrWhiteSpace(input.Instructions))ModelState.AddModelError(nameof(input.Instructions),"دوّن تعليمات الوصفة للاستخدام عند الحاجة.");
   if(!ModelState.IsValid){
    var currentLink=await Allowed(input.LinkId).AsNoTracking().Include(l=>l.Patient).SingleOrDefaultAsync(ct);if(currentLink==null)return NotFound();
    input.PatientName=currentLink.Patient.UserName;
@@ -60,7 +61,7 @@ public class TreatmentController(PharmaDbContext db,IDrugLabelClient labels):Con
    if(before==after)return BadRequest("لم تتغير بيانات العلاج.");
    try {
     await db.SaveChangesAsync(ct);
-    var change=new TreatmentChange {PatientId=link.PatientId,DoctorUserId=UserId,DoctorName=link.Doctor.FullName,LinkId=link.Id,MedicationId=m.Id,OperationId=input.OperationId,Reason=input.ChangeReason.Trim(),BeforeJson=before,AfterJson=after,CreatedAt=DateTimeOffset.UtcNow};
+    var change=new TreatmentChange {PatientId=link.PatientId,DoctorUserId=UserId,DoctorName=link.Doctor.FullName,LinkId=link.Id,MedicationId=m.Id,OperationId=input.OperationId,Reason=input.ChangeReason!.Trim(),BeforeJson=before,AfterJson=after,CreatedAt=DateTimeOffset.UtcNow};
     db.TreatmentChanges.Add(change);db.PatientNotifications.Add(new(){PatientId=link.PatientId,Change=change});
     await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
    }catch(DbUpdateException){return Conflict("تغيرت البيانات أثناء الحفظ؛ حدّث الصفحة للتحقق من النتيجة.");}

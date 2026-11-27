@@ -17,6 +17,7 @@ namespace DB.DBB
         public DbSet<TreatmentChange> TreatmentChanges {get;set;}
         public DbSet<PatientNotification> PatientNotifications {get;set;}
         public DbSet<CareLink> CareLinks {get;set;}
+        public DbSet<SharedVisitReport> SharedVisitReports { get; set; }
         public DbSet<CareLinkEvent> CareLinkEvents {get;set;}
         public DbSet<ClinicalAlertDecision> ClinicalAlertDecisions {get;set;}
         public DbSet<AdminAccountEvent> AdminAccountEvents {get;set;}
@@ -27,6 +28,7 @@ namespace DB.DBB
         public DbSet<EmailConfirmationToken> EmailConfirmationTokens { get; set; }
         public DbSet<Doctor> Doctors { get; set; }
         public DbSet<Search> Searches { get; set; }
+        public DbSet<DrugInquiry> DrugInquiries { get; set; }
         public DbSet<UserMedication> UserMedications { get; set; }
 
         public DbSet<MedicationChange> MedicationChanges { get; set; }
@@ -38,6 +40,12 @@ namespace DB.DBB
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<SharedVisitReport>().HasIndex(report => new { report.CareLinkId, report.PreviewId }).IsUnique();
+            modelBuilder.Entity<SharedVisitReport>().Property(report => report.SnapshotJson).HasConversion(_encrypted).HasColumnType("nvarchar(max)");
+            modelBuilder.Entity<DrugInquiry>().HasIndex(inquiry => new { inquiry.UserId, inquiry.Id });
+            modelBuilder.Entity<DrugInquiry>().HasOne<User>().WithMany().HasForeignKey(inquiry => inquiry.UserId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<DrugInquiry>().Property(inquiry => inquiry.DrugName).HasConversion(_encrypted).HasColumnType("nvarchar(max)");
+            modelBuilder.Entity<DrugInquiry>().Property(inquiry => inquiry.ResultJson).HasConversion(_encrypted).HasColumnType("nvarchar(max)");
             modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.TokenHash).IsUnique();
             modelBuilder.Entity<EmailConfirmationToken>().HasIndex(t => t.TokenHash).IsUnique();
             modelBuilder.Entity<Search>().HasIndex(s=>new{s.UserId,s.CheckGroupId});

@@ -16,6 +16,26 @@ public static class HealthCatalog {
  new("metabolic_acidosis","حماض استقلابي مشخص",["metabolic acidosis"]),
  new("thyroid_disease","مرض بالغدة الدرقية",["thyroid"])
  ];
+ public static ConditionDefinition? SuggestCondition(string input)
+ {
+  var name = Normalize(input);
+  if (name.Length < 4) return null;
+  var matches = Conditions.Where(condition => IsOneEditAway(name, Normalize(condition.Name))).Take(2).ToArray();
+  return matches.Length == 1 ? matches[0] : null;
+ }
+
+ private static bool IsOneEditAway(string first, string second)
+ {
+  if (first.Length > second.Length) (first, second) = (second, first);
+  if (second.Length - first.Length > 1) return false;
+  var index = 0;
+  while (index < first.Length && first[index] == second[index]) index++;
+  if (index == first.Length) return second.Length == first.Length + 1;
+  return first.Length == second.Length
+   ? first.AsSpan(index + 1).SequenceEqual(second.AsSpan(index + 1))
+   : first.AsSpan(index).SequenceEqual(second.AsSpan(index + 1));
+ }
+
  public static string Normalize(string value)=>string.Join(" ",value.Trim().ToUpperInvariant().Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
 }
 

@@ -1,19 +1,19 @@
 @model List<Doctor>
 @{ ViewData["Title"]="إدارة طلبات الأطباء"; }
-<link rel="stylesheet" href="~/css/doctor-workflow.css" />
-<main class="workflow">
-    <span class="eyebrow">DIGITAL PHARMA · لوحة المدير</span>
-    <h1>طلبات اعتماد الأطباء</h1>
-    <p class="muted">راجع البيانات وتحقق من الهوية والترخيص قبل منح الصلاحيات. جميع القرارات تحفظ في سجل الطلب.</p>
-    <div class="top"><a asp-action="Accounts">إدارة الحسابات</a></div>
-    <form method="get" class="panel">
-        <label for="status">تصفية الطلبات</label>
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<main class="workflow professional-workspace">
+    <header class="workspace-heading">
+        <div><h1>طلبات اعتماد الأطباء</h1><p class="muted">تحقّق من الهوية والترخيص قبل الاعتماد.</p></div>
+        <a class="action secondary" asp-action="Accounts"><i class="fa-solid fa-users" aria-hidden="true"></i> إدارة الحسابات</a>
+    </header>
+    <form method="get" class="panel workspace-filters">
+        <div><label for="status">تصفية الطلبات</label>
         <select id="status" name="status">
             <option value="">جميع الحالات</option>
             @foreach(var state in Enum.GetValues<DoctorApplicationStatus>()) {
                 <option value="@state" selected="@(ViewBag.Status == state)">@DoctorStatusText.Label(state)</option>
             }
-        </select>
+        </select></div>
         <button class="action" type="submit">عرض الطلبات</button>
     </form>
     <section class="panel table-wrap">
@@ -23,7 +23,7 @@
         @foreach(var doctor in Model) {
             <tr><td>@doctor.FullName<br /><small>@doctor.User?.Email</small></td>
             <td>@doctor.Specialization<br />@doctor.Country</td><td><span class="status">@DoctorStatusText.Label(doctor.Status)</span></td>
-            <td><a asp-action="Review" asp-route-id="@doctor.Id">مراجعة الطلب</a></td></tr>
+            <td><a class="action secondary" asp-action="Review" asp-route-id="@doctor.Id">مراجعة الطلب</a></td></tr>
         }
         </tbody></table>
     }

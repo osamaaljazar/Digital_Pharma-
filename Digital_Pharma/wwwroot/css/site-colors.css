@@ -1,0 +1,132 @@
+:root {
+    --dp-page-background: linear-gradient(135deg, #0f172a, #1e293b 50%, #0f172a);
+    --dp-panel: #172438;
+    --dp-panel-border: #34445e;
+    --dp-field: #0e1b2d;
+    --dp-accent: #21d6b7;
+    --dp-accent-end: #54cfe3;
+    --dp-accent-hover: #63e4d0;
+    --dp-accent-ink: #062b25;
+    --dp-link: #91e6d9;
+    --dp-action-gradient: linear-gradient(135deg, var(--dp-accent), var(--dp-accent-end));
+    --dp-logo-gradient: linear-gradient(135deg, #00c9a7, #0d6efd);
+    --dp-account-gradient: linear-gradient(135deg, #40dbc0, #7cdbe5);
+    --dp-assistant-gradient: linear-gradient(135deg, #138073, #20677b);
+    --dp-brand-gradient: linear-gradient(135deg, #107568, #175a70);
+    --bs-primary: var(--dp-accent);
+    --bs-primary-rgb: 33, 214, 183;
+    --bs-link-color: var(--dp-link);
+    --bs-link-color-rgb: 145, 230, 217;
+    --bs-link-hover-color: #c0fbef;
+    --bs-link-hover-color-rgb: 192, 251, 239;
+}
+
+.btn-primary {
+    --bs-btn-color: var(--dp-accent-ink);
+    --bs-btn-bg: var(--dp-accent);
+    --bs-btn-border-color: var(--dp-accent);
+    --bs-btn-hover-color: var(--dp-accent-ink);
+    --bs-btn-hover-bg: var(--dp-accent-hover);
+    --bs-btn-hover-border-color: var(--dp-accent-hover);
+    --bs-btn-active-color: var(--dp-accent-ink);
+    --bs-btn-active-bg: #1ab69d;
+    --bs-btn-active-border-color: #1ab69d;
+    --bs-btn-disabled-color: var(--dp-accent-ink);
+    --bs-btn-disabled-bg: var(--dp-accent);
+    --bs-btn-disabled-border-color: var(--dp-accent);
+    --bs-btn-focus-shadow-rgb: 80, 204, 185;
+}
+.form-check-input:checked { background-color:var(--dp-accent); border-color:var(--dp-accent); }
+
+body :is(.btn-check-main,.btn-search-drug,.btn-submit,.btn-chat-send,.btn-save,.btn-signup,
+         .tab-bar button.active,.navbar-dp .user-badge) {
+    color:var(--dp-accent-ink);
+}
+body :is(.hero-section .check-card,.search-section,.druginfo-page .info-card,.analysis-card,.profile-header,.account-page .section-card) {
+    background:var(--dp-panel);
+    border-color:var(--dp-panel-border);
+}
+body :is(.drug-input-group,.search-section) input[type="text"] { background:var(--dp-field); }
+
+/* Shared controls keep the browser's keyboard and touch interaction. */
+@media screen {
+    html { color-scheme: dark; }
+
+    :where(body) input:where(:not([type]), [type="text"], [type="email"], [type="password"], [type="search"],
+        [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"]) {
+        color-scheme: dark;
+        background-color: var(--dp-field);
+        color: #ebf4fb;
+        border: 1px solid #526982;
+        border-radius: 12px;
+    }
+
+    body select:not([multiple]):not([size]),
+    body textarea {
+        color-scheme: dark;
+        background-color: var(--dp-field);
+        color: #ebf4fb;
+        border: 1px solid #526982;
+        border-radius: 12px;
+    }
+    body select:not([multiple]):not([size]) { min-block-size: 44px; }
+    body select option, body select optgroup {
+        background-color: var(--dp-panel);
+        color: #ebf4fb;
+    }
+    body textarea { min-inline-size: 0; resize: vertical; }
+    body :is(select, textarea):focus-visible {
+        outline: 2px solid var(--dp-accent-hover);
+        outline-offset: 2px;
+    }
+
+    @supports (appearance: base-select) and selector(::picker(select)) {
+        body select:not([multiple]):not([size]),
+        body select:not([multiple]):not([size])::picker(select) {
+            appearance: base-select;
+        }
+        body select:not([multiple]):not([size]) {
+            background-image: none;
+            padding-inline: .8rem;
+        }
+        body select:not([multiple]):not([size])::picker-icon { color: var(--dp-link); }
+        body select:not([multiple]):not([size])::picker(select) {
+            background: var(--dp-panel);
+            color: #ebf4fb;
+            border: 1px solid var(--dp-panel-border);
+            border-radius: 12px;
+            padding: .25rem;
+            position-area: bottom span-all;
+            justify-self: anchor-center;
+            min-inline-size: anchor-size(width);
+            position-try-order: normal;
+            position-try-fallbacks: flip-block;
+            margin-block: .25rem;
+            max-block-size: min(19rem, 60vh);
+            overflow-y: auto;
+            box-shadow: 0 12px 28px #08142399;
+        }
+        body select:not([multiple]):not([size]) option {
+            border-radius: 8px;
+            min-block-size: 40px;
+            padding: .45rem .65rem;
+        }
+        body select:not([multiple]):not([size]) option:is(:hover, :focus-visible, :checked) {
+            color: #d2fff5;
+            background: #23414b;
+        }
+    }
+
+    .condition-suggestion {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .55rem;
+        padding: .6rem .85rem;
+        border: 1px solid #47796f;
+        border-radius: 12px;
+        background: #19303e;
+        color: #cefff5;
+    }
+}

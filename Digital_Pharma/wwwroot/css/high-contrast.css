@@ -1,0 +1,78 @@
+.accessibility-contrast {
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-height:48px;
+    padding:8px 10px;
+    border-radius:12px;
+    background:#20324a;
+    color:#f1f5f9;
+    font-weight:700;
+    cursor:pointer;
+}
+.workflow :is(.font-size-control, .reading-settings) .accessibility-contrast { display:flex; margin:0; }
+.accessibility-contrast-icon { color:#91e6d9; }
+.accessibility-contrast-label { flex:1; }
+.accessibility-contrast input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.accessibility-switch {
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    width:42px;
+    height:24px;
+    padding:3px;
+    border:1px solid #879bb5;
+    border-radius:999px;
+    background:#33475f;
+}
+.accessibility-switch::before {
+    content:"";
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    background:#eff7ff;
+}
+.accessibility-contrast input:checked + .accessibility-switch { justify-content:flex-end; background:#166d65; border-color:#91e6d9; }
+.accessibility-contrast:focus-within { outline:2px solid #91e6d9; outline-offset:3px; }
+
+html.high-contrast {
+    color-scheme:dark;
+    --bg-dark:#080f1b;
+    --bg-card:#141f31;
+    --border-clr:#8196ad;
+    --text-muted-clr:#d3deec;
+    --teal:#8cebd7;
+    --danger-clr:#ffabb7;
+    --warning-clr:#ffdb92;
+}
+html.high-contrast body { background:#080f1b; color:#f7fafc; }
+html.high-contrast :is(.navbar-dp,.nav-panel,.auth-wrapper,.medical-card,.panel,.section-card,.notification-card,.medication-card,.dose-entry,.summary-card,.search-card,.analysis-card,.alert-card,.fda-drug-card,.dp-assistant-panel,.offcanvas,.font-size-auth .font-size-control) {
+    background:#141f31 !important;
+    color:#f7fafc !important;
+    border-color:#8196ad !important;
+    box-shadow:none;
+}
+html.high-contrast .severity-card { background:#141f31 !important; color:#f7fafc; }
+html.high-contrast :is(.hero-panel,.patient-hero,.profile-header) {
+    background:#19283d;
+    color:#f7fafc;
+    border-color:#8196ad;
+}
+html.high-contrast :is(.auth-wrapper .hero-panel,.navbar-dp) { backdrop-filter:none; }
+html.high-contrast .orb, html.high-contrast .hero-panel::before { display:none; }
+html.high-contrast :is(.muted,.text-muted,.field-help,.section-intro,.subtitle,.ir-label,.ph-email,.hero-panel p,.hero-panel .feature-item,.primary-links .nav-item) { color:#d3deec !important; }
+html.high-contrast a:not(.btn,.action,.primary-action,.secondary-action,.brand,.account-link,.nav-item) { color:#8cebd7; text-underline-offset:.2em; }
+html.high-contrast :is(input:not([type="range"],[type="checkbox"],[type="radio"],[type="hidden"]),textarea,select) {
+    background:#0b1525 !important;
+    color:#f7fafc !important;
+    border-color:#8196ad !important;
+}
+html.high-contrast :is(input,textarea)::placeholder { color:#b7c6d9 !important; opacity:1; }
+html.high-contrast :is(.btn-primary,.btn-submit,.primary-action,.workflow .action:not(.secondary)) { background:#9cebdc; color:#071b26; border-color:#9cebdc; box-shadow:none; }
+html.high-contrast :is(.btn-outline-light,.secondary-action,.workflow .action.secondary,.font-size-reset) { background:#1d2d44; color:#f7fafc; border-color:#8196ad; }
+html.high-contrast :focus-visible { outline:3px solid #ffe0a0 !important; outline-offset:3px; }
+@media (forced-colors: active) {
+    .accessibility-contrast input[type="checkbox"] { position:static; width:auto; height:auto; opacity:1; }
+    .accessibility-switch { display:none; }
+}

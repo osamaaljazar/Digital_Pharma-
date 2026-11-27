@@ -1,0 +1,106 @@
+.workflow.medication-picker { max-inline-size:940px; }
+.medication-picker-head, .medication-picker-search-row, .medication-product-footer, .saved-medication-footer {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px 16px;
+}
+.medication-picker-head h1 { margin:0; }
+.workflow .medication-picker-back {
+    display:inline-flex; align-items:center; gap:8px;
+    min-height:44px; padding:7px 14px; border:1px solid #48647c; border-radius:999px;
+    background:#1c3045; color:#b6e9e2; text-decoration:none;
+}
+.workflow .medication-picker-back:hover { background:#274654; color:#ecfffc; }
+.workflow .medication-picker-search { padding:18px; margin:18px 0 24px; }
+.medication-picker-search > label { margin:0 0 8px !important; }
+.medication-picker-search-row .medication-photo-field { flex:1 1 16rem; }
+.medication-picker-search-row .medication-photo-input { border-radius:13px; background:#111f32; }
+.workflow .medication-picker-button { margin:0; gap:7px; border-radius:999px; }
+.medication-picker-results h2 { margin:0; font-size:1.25rem; font-weight:800; }
+.medication-picker-results p { margin:3px 0 12px; }
+.workflow .medication-product { padding:18px; margin:0 0 12px; background:#18273b; }
+.medication-product-head, .saved-medication-head { display:flex; align-items:center; gap:12px; min-width:0; }
+.medication-product-icon {
+    flex:0 0 auto; display:grid; place-items:center; width:42px; height:42px;
+    color:#a3e4d9; background:#20394d; border:1px solid rgba(126,205,196,.24); border-radius:14px;
+}
+.medication-product-head h3 { margin:0; font-size:clamp(1.2rem, 2.4vw, 1.5rem); font-weight:800; overflow-wrap:anywhere; }
+.medication-product-head p { margin:3px 0 0; color:#c2d0e0; font-size:.88em; }
+.medication-product-facts {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 18px;
+    margin:14px 0 8px; padding:10px 12px; background:#142236; border-radius:12px;
+}
+.medication-product-facts dt { color:#b4c6d8; font-size:.84em; }
+.medication-product-facts dd { margin:1px 0 0; color:#f0f5fa; overflow-wrap:anywhere; }
+.medication-product-detail summary { min-height:36px; padding:5px 2px; color:#b6d9e2; cursor:pointer; }
+.medication-product-detail p { margin:5px 0 8px; }
+.medication-product-footer { padding-top:10px; }
+.medication-product-source { display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px; color:#aebfd1; }
+.medication-label-link, .workflow .medication-label-link {
+    display:inline-flex; align-items:center; justify-self:start; gap:6px; width:fit-content;
+    padding:3px 0; color:#9adcd5; font-size:.85em; text-underline-offset:.2em;
+}
+.medication-label-link:hover, .workflow .medication-label-link:hover { color:#d0fff6; }
+.medication-picker-footnote { margin:16px 0 0; color:#b4c6d8; font-size:.88em; }
+.med-list .medication-card { display:block; }
+.med-list .medication-card .med-info, .saved-medication-name { min-width:0; }
+.med-list .medication-card .med-name { margin-block-end:4px; }
+.med-list .medication-card .med-alert { margin-block-start:8px; }
+.med-list .medication-card .med-overview { margin:13px 0 8px; }
+.med-list .medication-card .med-details { margin-top:4px; padding-top:4px; border:0; }
+.saved-medication-footer { margin-top:12px; border-top:1px solid rgba(185,205,225,.14); padding-top:12px; }
+.saved-medication-footer .card-actions { margin:0; }
+.saved-medication-footer :is(.primary-action,.secondary-action,.btn-del-med) { min-height:44px; border-radius:999px; }
+@media (max-width:550px) {
+    .medication-product-facts { grid-template-columns:minmax(0,1fr); }
+    .workflow .medication-picker-search-row .medication-picker-button { width:100%; }
+}
+
+.medication-route { display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; margin-inline-end:10px; }
+.medication-route small { font-size:.85em; color:#b4c6d8; }
+
+.med-list .medication-card {
+    padding: .85rem 1rem;
+    margin-block-end: .65rem;
+    border-radius: 15px;
+}
+.saved-medication-head .med-icon {
+    inline-size: 38px;
+    block-size: 38px;
+    flex: none;
+    border-radius: 11px;
+}
+.saved-medication-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .75rem;
+}
+.med-list .medication-card .med-name { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
+.med-list .medication-card .med-overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem 1.25rem;
+    margin: .45rem 0;
+}
+.med-list .medication-card .med-fact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .2rem .45rem;
+    min-inline-size: 0;
+    padding: 0;
+    background: transparent;
+}
+.med-list .medication-card .med-fact small { margin: 0; color: #b8c9d9; }
+.med-fact .med-time-list { justify-content: flex-start; }
+.med-quick-details { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.med-quick-details .med-details[open] { flex: 1 1 100%; }
+.med-list .medication-card .med-details { margin: 0; padding: 0; }
+.med-quick-details summary { min-block-size: 36px; align-content: center; }
+.saved-medication-footer { margin-top: .35rem; padding-top: .45rem; }
+.saved-medication-footer .card-actions { flex: 1 1 auto; }
+.saved-medication-footer :is(.primary-action,.secondary-action) { padding: .4rem .7rem; width: auto; font-size: .9rem; }

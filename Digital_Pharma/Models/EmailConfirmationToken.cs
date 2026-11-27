@@ -10,5 +10,6 @@ public sealed class EmailConfirmationToken
     [MaxLength(32)] public byte[] TokenHash { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+    public int CodeAttempts { get; set; }
     public DateTimeOffset? UsedAt { get; set; }
 }

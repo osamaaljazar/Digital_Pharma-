@@ -13,12 +13,14 @@ public class PatientAllergy {
  [Timestamp] public byte[] RowVersion {get;set;}=[];
 }
 public class HealthProfileInput {
- [Required, StringLength(100,MinimumLength=2)] public string UserName {get;set;}="";
- [Required, DataType(DataType.Date)] public DateTime DateOfBirth {get;set;}
- [Required] public string Gender {get;set;}="unknown";
+ public string? UserName {get;set;}
+ public DateTime DateOfBirth {get;set;}
+ public string? Gender {get;set;}
  public bool? IsPregnant {get;set;}
  public List<string> ConditionCodes {get;set;}=[];
  [StringLength(2000)] public string? OtherNotes {get;set;}
+ public static List<string> NoteLines(string? notes) =>
+  (notes ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
  [Required] public string Version {get;set;}="";
 }
 public class AllergyInput {
@@ -38,11 +40,13 @@ public class HealthReview {
  public string RuleVersion {get;set;}="2026-11-16.2";
 }
 public class HealthPage {
+ public DateTimeOffset? HealthUpdatedAt { get; set; }
  public HealthProfileInput Profile {get;set;}=new();
  public List<PatientAllergy> Allergies {get;set;}=[];
  public List<UserMedication> Medications {get;set;}=[];
  public HealthReview Review {get;set;}=new();
  public AllergyInput Allergy {get;set;}=new();
+ public Dictionary<string,string> AllergyIngredientOptions {get;set;}=[];
  public Dictionary<string,string> SubstanceOptions {get;set;}=[];
 }
 

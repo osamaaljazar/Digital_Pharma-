@@ -1,0 +1,24 @@
+.checks-page { max-width:920px; margin:auto; padding:36px 20px 64px; color:#eef5ff; }
+.checks-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.checks-head h1 { margin:0; font-size:1.65rem; font-weight:800; }
+.check-action { display:inline-flex; align-items:center; gap:8px; padding:9px 15px; min-height:44px; background:#1b3244; color:#a6e8dc; border:1px solid #3b6572; border-radius:999px; text-decoration:none; }
+.check-list { display:grid; gap:10px; }
+.check-card { --sev:#bbc9da; padding:15px 17px; background:#17263a; border:1px solid #34465e; border-inline-start:3px solid var(--sev); border-radius:15px; }
+.check-card[data-severity="safe"] { --sev:#8cebd7; }
+.check-card[data-severity="moderate"], .check-card[data-severity="caution"] { --sev:#ffda94; }
+.check-card[data-severity="critical"], .check-card[data-severity="serious"] { --sev:#ff9da7; }
+.check-link { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; text-decoration:none; color:#eef5ff; transition:background-color .18s ease; }
+.check-link:is(:hover,:focus-visible) { background:#20364b; color:#fff; }
+.check-link:focus-visible, .check-action:focus-visible { outline:2px solid #91e6d9; outline-offset:3px; }
+.check-content { flex:1 1 14rem; min-width:0; }
+.check-names { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:0 0 3px; font-size:1.1rem; font-weight:800; overflow-wrap:anywhere; }
+.check-names bdi + bdi::before { content:"·"; margin-inline:4px 8px; color:#9db1c9; }
+.check-meta { color:#bbcbdc; font-size:.9rem; }
+.check-badge { border-radius:999px; padding:4px 9px; background:#22364c; color:var(--sev); font-size:.86rem; font-weight:800; }
+.check-chevron { color:#a5b9d0; }
+.check-pagination { justify-content:flex-end; margin-top:18px; }
+.check-result-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.check-result h3 { font-size:1rem; margin:16px 0 4px; }
+.check-result p { margin:8px 0 0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.check-evidence { color:#ffda94; }
+html.high-contrast :is(.check-link,.check-result) { color:#f7fafc; border-color:#8196ad; }

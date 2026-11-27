@@ -1,0 +1,109 @@
+@model User
+@{ ViewData["Title"] = "الإعدادات"; }
+<link rel="stylesheet" href="~/css/doctor-workflow.css" />
+<link rel="stylesheet" href="~/css/settings.css" asp-append-version="true" />
+
+<main class="workflow settings-page">
+    <header class="top">
+        <h1>الإعدادات</h1>
+        <a class="action secondary settings-back" asp-action="Account"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة إلى حسابي</a>
+    </header>
+    @if (TempData["AccountEditError"] is string error)
+    {
+        <p class="alert alert-danger" role="alert">@error</p>
+    }
+    @if (TempData["AccountEditSuccess"] is string success)
+    {
+        <p class="alert alert-success" role="status">@success</p>
+    }
+
+    <div class="settings-layout">
+    <section class="panel settings-account">
+        <h2 class="settings-title"><i class="fa-regular fa-circle-user" aria-hidden="true"></i> الحساب</h2>
+        <p class="settings-email"><span>البريد الإلكتروني</span><bdi>@Model.Email</bdi></p>
+        <details>
+            <summary><i class="fa-solid fa-user-pen" aria-hidden="true"></i> <span>تعديل معلومات الحساب</span><i class="fa-solid fa-chevron-down settings-chevron" aria-hidden="true"></i></summary>
+            <form id="account-edit-form" asp-action="UpdateProfile" method="post">
+                <input type="hidden" name="version" value="@Convert.ToBase64String(Model!.HealthRowVersion)" />
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6"><label for="account-name">الاسم</label><input class="form-control" id="account-name" name="userName" value="@Model.UserName" minlength="2" maxlength="100" required /></div>
+                    <div class="col-sm-6"><label for="account-phone">رقم الجوال</label><input class="form-control" id="account-phone" name="phoneNumber" type="tel" autocomplete="tel" dir="ltr" value="@ViewData["SettingsPhone"]" maxlength="10" inputmode="numeric" placeholder="07XXXXXXXX" data-original-phone="@ViewData["SettingsPhone"]" /></div>
+                    <div class="col-sm-6"><label for="account-birth">تاريخ الميلاد</label><input class="form-control" id="account-birth" name="dateOfBirth" type="date" value="@Model.DateOfBirth.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="col-sm-6">
+                        <label for="account-gender">الجنس</label>
+                        <select class="form-select" id="account-gender" name="gender" required>
+                            <option value="">اختر الجنس</option>
+                            <option value="male" selected="@(Model.Gender == "male")">ذكر</option>
+                            <option value="female" selected="@(Model.Gender == "female")">أنثى</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6" id="account-pregnancy" hidden="@(Model.Gender != "female")">
+                        <label for="account-pregnancy-value">حالة الحمل</label>
+                        <select class="form-select" id="account-pregnancy-value" name="isPregnant">
+                            <option value="">غير محددة</option>
+                            <option value="true" selected="@(Model.IsPregnant == true)">حامل</option>
+                            <option value="false" selected="@(Model.IsPregnant == false)">غير حامل</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="action">حفظ معلومات الحساب</button>
+            </form>
+        </details>
+        <details>
+            <summary><i class="fa-solid fa-envelope" aria-hidden="true"></i> <span>تغيير البريد الإلكتروني</span><i class="fa-solid fa-chevron-down settings-chevron" aria-hidden="true"></i></summary>
+            <form asp-action="RequestEmailChange" method="post">
+                <label for="new-email">البريد الإلكتروني الجديد</label>
+                <input id="new-email" name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required />
+                <label for="email-password">كلمة المرور الحالية</label>
+                <input id="email-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required />
+                <button class="action" type="submit">إرسال رابط التأكيد</button>
+            </form>
+        </details>
+        <details>
+            <summary><i class="fa-solid fa-lock" aria-hidden="true"></i> <span>تغيير كلمة المرور</span><i class="fa-solid fa-chevron-down settings-chevron" aria-hidden="true"></i></summary>
+            <form asp-action="ChangeAccountPassword" method="post">
+                <label for="current-password">كلمة المرور الحالية</label>
+                <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required />
+                <label for="new-password">كلمة المرور الجديدة</label>
+                <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+                <label for="confirm-password">تأكيد كلمة المرور الجديدة</label>
+                <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+                <button class="action" type="submit">حفظ كلمة المرور</button>
+            </form>
+        </details>
+    </section>
+
+    <section class="panel settings-access">
+        <h2 class="settings-title"><i class="fa-solid fa-universal-access" aria-hidden="true"></i> إمكانية الوصول</h2>
+        <div class="settings-access-controls">
+            <partial name="_FontSizeControl" />
+            <div class="reading-settings" data-reading-settings>
+                <label class="accessibility-contrast">
+                    <span class="accessibility-contrast-icon"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></span>
+                    <span class="accessibility-contrast-label">القراءة الصوتية</span>
+                    <input type="checkbox" role="switch" data-reading-enabled />
+                    <span class="accessibility-switch" aria-hidden="true"></span>
+                </label>
+                <p class="reading-unavailable muted" role="status" hidden></p>
+            </div>
+        </div>
+    </section>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        const phone = document.getElementById('account-phone');
+        phone.addEventListener('input', () => {
+            phone.value = phone.value.replace(/[^0-9٠-٩۰-۹]/g, '');
+            const valid = !phone.value || phone.value === phone.dataset.originalPhone ||
+                /^[0٠۰][7٧۷][0-9٠-٩۰-۹]{8}$/.test(phone.value);
+            phone.setCustomValidity(valid ? '' : 'اكتب رقم جوال من 10 أرقام يبدأ بـ 07.');
+        });
+        const gender = document.getElementById('account-gender');
+        const pregnancy = document.getElementById('account-pregnancy');
+        gender.addEventListener('change', () => {
+            pregnancy.hidden = gender.value !== 'female';
+        });
+    </script>
+}

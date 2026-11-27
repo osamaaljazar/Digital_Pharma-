@@ -1,6 +1,62 @@
 @model HealthPage
 @using Digital_Pharma.Services
-@{ViewData["Title"]="صحتي";}
+@{
+ ViewData["Title"]="صحتي";
+ var lastUpdate = Model.HealthUpdatedAt is { } updatedAt
+  ? TimeZoneInfo.ConvertTime(updatedAt, TimeZoneInfo.FindSystemTimeZoneById("Asia/Amman"))
+  : (DateTimeOffset?)null;
+ var conditionNameError = ViewData["ConditionNameError"] as string;
+}
+@section Scripts {
+ <script>
+  const allergyName = document.getElementById('Allergy_Name');
+  const ingredients = document.getElementById('Allergy_SubstanceKey');
+  const ingredientStatus = document.getElementById('allergy-ingredient-status');
+  let lookupTimer;
+  let lookupRequest;
+  allergyName.addEventListener('input', () => {
+   clearTimeout(lookupTimer);
+   lookupRequest?.abort();
+   ingredients.options.length = 1;
+   const name = allergyName.value.trim();
+   ingredientStatus.textContent = '';
+   if (name.length < 2) return;
+   lookupTimer = setTimeout(async () => {
+    const request = new AbortController();
+    lookupRequest = request;
+    ingredientStatus.textContent = 'جارٍ البحث عن المكوّنات…';
+    try {
+     const form = document.getElementById('save-allergy-form');
+     const body = new URLSearchParams({
+      name,
+      __RequestVerificationToken: form.elements.__RequestVerificationToken.value
+     });
+     const response = await fetch(allergyName.dataset.ingredientsUrl, { method: 'POST', body, signal: request.signal });
+     if (!response.ok) throw new Error();
+     const result = await response.json();
+     if (request.signal.aborted) return;
+     for (const option of result) {
+      const kind = option.key.startsWith('inactive:') ? 'مادة غير فعالة' : 'مادة فعالة';
+      ingredients.add(new Option(option.name + ' — ' + kind, option.key));
+     }
+     ingredientStatus.textContent = result.length ? 'يمكنك اختيار مادة من النشرة أدناه.' :
+      'لم تتوفر قائمة مكوّنات مؤكدة لهذا الاسم. جرّب الاسم الإنجليزي على العبوة.';
+    } catch {
+     if (!request.signal.aborted) ingredientStatus.textContent = 'تعذّر تحميل المكوّنات. حاول مجددًا.';
+    }
+   }, 400);
+  });
+  const conditionEditor = document.getElementById('add-health-condition');
+  conditionEditor.addEventListener('toggle', () => {
+   if (conditionEditor.open) document.getElementById('condition-name').focus();
+  });
+  document.querySelectorAll('[data-condition-removal]').forEach(form => {
+   form.addEventListener('submit', event => {
+    if (!confirm(`إزالة «${form.dataset.conditionRemoval}» من ملفك؟`)) event.preventDefault();
+   });
+  });
+ </script>
+}
 <link rel="stylesheet" href="~/css/doctor-workflow.css" />
 <link rel="stylesheet" href="~/css/patient-pages.css" asp-append-version="true" />
 
@@ -12,65 +68,149 @@
  </header>
 
  <section class="summary-grid" aria-label="ملخص الملف الصحي">
-  <div class="summary-card"><i class="fa-solid fa-stethoscope"></i><div><strong>@Model.Profile.ConditionCodes.Count</strong><span>حالة صحية محددة</span></div></div>
+  <div class="summary-card"><i class="fa-solid fa-stethoscope"></i><div><strong>@(Model.Profile.ConditionCodes.Count + HealthProfileInput.NoteLines(Model.Profile.OtherNotes).Count)</strong><span>حالة صحية مسجّلة</span></div></div>
   <div class="summary-card"><i class="fa-solid fa-shield-virus"></i><div><strong>@Model.Allergies.Count</strong><span>حساسية مسجلة</span></div></div>
-  <div class="summary-card"><i class="fa-solid fa-link"></i><div><strong>@Model.SubstanceOptions.Count</strong><span>مادة فعالة متاحة للربط</span></div></div>
+  <div class="summary-card">
+   <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+   <div>
+    @if (lastUpdate is { } date)
+    {
+     <strong><time datetime="@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@date.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ar-JO"))</time></strong>
+    }
+    else
+    {
+     <strong>لم يُحدّث بعد</strong>
+    }
+    <span>آخر تحديث للملف</span>
+   </div>
+  </div>
  </section>
 
  <div asp-validation-summary="All" role="alert" class="medical-card"></div>
 
- <form asp-action="Save" method="post" class="medical-card">
-  <div class="section-heading"><span class="section-icon"><i class="fa-solid fa-id-card"></i></span><h2>معلوماتي الصحية</h2></div>
-  <p class="section-intro">اختر المعلومات المؤكدة فقط. لا يستنتج النظام تشخيصاً أو حالة حمل من بيانات أخرى.</p>
-  <input asp-for="Profile.Version" type="hidden" />
-  <div class="health-form-grid">
-   <div class="field"><label asp-for="Profile.UserName">الاسم</label><input asp-for="Profile.UserName" maxlength="100" required /></div>
-   <div class="field"><label asp-for="Profile.DateOfBirth">تاريخ الميلاد</label><input asp-for="Profile.DateOfBirth" type="date" required /></div>
-   <div class="field"><label asp-for="Profile.Gender">الجنس</label><select asp-for="Profile.Gender"><option value="unknown">غير محدد</option><option value="male">ذكر</option><option value="female">أنثى</option></select></div>
-   <div class="field"><label asp-for="Profile.IsPregnant">حالة الحمل عند انطباقها</label><select asp-for="Profile.IsPregnant"><option value="">غير محدد / لا ينطبق</option><option value="true">حامل</option><option value="false">غير حامل</option></select></div>
+ <section class="medical-card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+   <div class="section-heading mb-0"><span class="section-icon"><i class="fa-solid fa-notes-medical"></i></span><h2>حالاتي الصحية</h2></div>
   </div>
-
-  <div class="section-heading" style="margin-top:26px"><span class="section-icon"><i class="fa-solid fa-notes-medical"></i></span><h3>الحالات الصحية المشخّصة</h3></div>
-  <p class="section-intro">تسجيل حالتين لا يعني وجود تعارض بينهما؛ تظهر التنبيهات فقط عندما توجد قاعدة أو معلومة مرتبطة بالدواء.</p>
-  <div class="condition-grid">
-  @foreach(var condition in HealthCatalog.Conditions) {
-   <label class="condition-chip"><input type="checkbox" name="Profile.ConditionCodes" value="@condition.Code" checked="@Model.Profile.ConditionCodes.Contains(condition.Code)" /><span>@condition.Name</span></label>
+  <details id="add-health-condition" class="mb-3" open="@(conditionNameError != null)">
+   <summary class="primary-action fs-6 d-flex" style="width:fit-content; margin-inline-start:auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة حالة صحية</summary>
+   <form asp-action="ChangeCondition" method="post" class="medical-card mt-3 mb-0">
+    <input type="hidden" name="add" value="true" />
+    <input type="hidden" name="version" value="@Model.Profile.Version" />
+    <div class="field">
+     <label for="condition-name">اسم الحالة الصحية</label>
+     <input id="condition-name" name="name" value="@ViewData["ConditionName"]" type="text" list="condition-suggestions" data-name-suggest-list="condition-suggestions" autofocus="@(conditionNameError != null)" aria-invalid="@(conditionNameError != null ? "true" : null)" aria-describedby="@(conditionNameError != null ? "condition-name-error" : null)" maxlength="100" required />
+     @if (conditionNameError != null)
+     {
+      @if (ViewData["ConditionSuggestion"] is Digital_Pharma.Services.ConditionDefinition suggestion)
+      {
+       <div id="condition-name-error" class="condition-suggestion mt-2">
+        <span role="status">@conditionNameError</span>
+        <button type="submit" name="code" value="@suggestion.Code" class="btn btn-outline-light">اختيار @suggestion.Name</button>
+       </div>
+      }
+      else
+      {
+      <p id="condition-name-error" class="alert alert-danger mt-2 mb-0" role="alert">@conditionNameError</p>
+      }
+     }
+     <datalist id="condition-suggestions">
+      @foreach (var condition in HealthCatalog.Conditions.Where(condition => !Model.Profile.ConditionCodes.Contains(condition.Code)))
+      {
+       <option value="@condition.Name"></option>
+      }
+     </datalist>
+    </div>
+    <p class="field-help">اختر اسمًا من القائمة أو اكتب اسم الحالة التي شخّصها لك الطبيب.</p>
+    <button class="primary-action" type="submit">حفظ الحالة</button>
+   </form>
+  </details>
+  @{
+   var savedConditions = HealthCatalog.Conditions.Where(condition => Model.Profile.ConditionCodes.Contains(condition.Code)).ToList();
+   var customConditions = HealthProfileInput.NoteLines(Model.Profile.OtherNotes);
   }
-  </div>
-  <div class="field"><label asp-for="Profile.OtherNotes">حالات أخرى أو ملاحظات سابقة</label><textarea asp-for="Profile.OtherNotes" maxlength="2000" rows="3"></textarea></div>
-  <p class="field-help">الملاحظات الحرة محفوظة، لكنها لا تتحول تلقائياً إلى تشخيص أو نتيجة أمان.</p>
-  <button type="submit" class="primary-action"><i class="fa-solid fa-floppy-disk"></i> حفظ المعلومات وإعادة المراجعة</button>
- </form>
+  @if (savedConditions.Count == 0 && customConditions.Count == 0)
+  {
+   <p class="section-intro">لا توجد حالات صحية مسجّلة.</p>
+  }
+  else
+  {
+   <ul class="health-records list-unstyled">
+    @foreach (var condition in savedConditions)
+    {
+     <li class="health-record condition-record">
+      <div class="condition-record-name">
+       <span class="condition-record-icon" aria-hidden="true"><i class="fa-solid fa-heart-pulse"></i></span>
+       <strong>@condition.Name</strong>
+      </div>
+      <form asp-action="ChangeCondition" method="post" data-condition-removal="@condition.Name">
+       <input type="hidden" name="code" value="@condition.Code" />
+       <input type="hidden" name="add" value="false" />
+       <input type="hidden" name="version" value="@Model.Profile.Version" />
+       <button type="submit" class="danger-action health-record-remove">إزالة من ملفي</button>
+      </form>
+     </li>
+    }
+    @foreach (var name in customConditions)
+    {
+     <li class="health-record condition-record">
+      <div class="condition-record-name">
+       <span class="condition-record-icon" aria-hidden="true"><i class="fa-solid fa-heart-pulse"></i></span>
+       <strong>@name</strong>
+      </div>
+      <form asp-action="ChangeCondition" method="post" data-condition-removal="@name">
+       <input type="hidden" name="name" value="@name" />
+       <input type="hidden" name="add" value="false" />
+       <input type="hidden" name="version" value="@Model.Profile.Version" />
+       <button type="submit" class="danger-action health-record-remove">إزالة من ملفي</button>
+      </form>
+     </li>
+    }
+   </ul>
+  }
+ </section>
 
  <section class="medical-card">
   <div class="section-heading"><span class="section-icon"><i class="fa-solid fa-shield-virus"></i></span><h2>الحساسيات الدوائية</h2></div>
-  <p class="section-intro">سجّل التفاعل الذي حدث واربطه بالمادة الفعالة فقط عندما تكون متأكدًا منها.</p>
+  <p class="section-intro">سجّل التفاعل الذي حدث واربطه بمادة من مكوّنات الدواء فقط عندما تكون متأكدًا منها.</p>
+  <form id="save-allergy-form" asp-action="SaveAllergy" method="post" style="margin-top:28px">
+   <div class="section-heading"><span class="section-icon"><i class="fa-solid fa-plus"></i></span><h3>@(Model.Allergy.Id==0?"إضافة حساسية":"تعديل الحساسية")</h3></div>
+   <input asp-for="Allergy.Id" type="hidden" /><input asp-for="Allergy.Version" type="hidden" />
+   <div class="health-form-grid">
+    <div class="field"><label asp-for="Allergy.Name">اسم الدواء أو المادة</label><input asp-for="Allergy.Name" data-ingredients-url="@Url.Action("AllergyIngredients")" required maxlength="100" /></div>
+    <div class="field"><label asp-for="Allergy.Reaction">ماذا حدث معك؟</label><input asp-for="Allergy.Reaction" required maxlength="500" placeholder="مثل طفح جلدي أو تورّم" /></div>
+   </div>
+   <p id="allergy-ingredient-status" class="field-help mb-0" role="status"></p>
+   <details class="my-3" open="@(Model.Allergy.Id != 0)">
+    <summary>مكوّن الدواء وشدة التفاعل (اختياري)</summary>
+    <div class="health-form-grid mt-3">
+     <div class="field"><label asp-for="Allergy.SubstanceKey">مكوّن الدواء</label><select asp-for="Allergy.SubstanceKey"><option value="">غير معروفة</option>@foreach(var option in Model.AllergyIngredientOptions){<option value="@option.Key">@option.Value @(option.Key.StartsWith("inactive:") ? "— مادة غير فعالة" : "— مادة فعالة")</option>}</select></div>
+     <div class="field"><label asp-for="Allergy.ReportedSeverity">شدة التفاعل</label><select asp-for="Allergy.ReportedSeverity"><option value="unknown">غير معروفة</option><option value="mild">خفيف</option><option value="moderate">متوسط</option><option value="severe">شديد</option></select></div>
+    </div>
+    <p class="field-help">اختر المادة إذا كنت متأكدًا أنها سبب الحساسية.</p>
+   </details>
+  </form>
+  <div class="mt-4">
   @if(Model.Allergies.Count==0){<div class="empty-clinical"><i class="fa-solid fa-shield"></i><strong>لا توجد حساسية مسجلة</strong><p>عدم التسجيل لا يعني التأكد من عدم وجود حساسية.</p></div>}
   else {
    <div class="allergy-list">
    @foreach(var allergy in Model.Allergies){
-    <article class="allergy-card">
-     <div class="allergy-card-header"><strong>@allergy.Name</strong><span class="status-pill">@((allergy.ReportedSeverity=="severe")?"شديدة":(allergy.ReportedSeverity=="mild")?"خفيفة":"غير محددة")</span></div>
-     <p class="field-help">التفاعل السابق: @allergy.Reaction</p>
-     <p class="field-help">@(allergy.SubstanceKey==null?"غير مرتبطة بمادة فعالة؛ التقييم غير مكتمل":"مرتبطة بمادة فعالة من نشرة دواء")</p>
+    <article class="allergy-card health-record" data-speech-card>
+     <div class="allergy-record-body">
+     <div class="allergy-card-header">
+      <strong><bdi>@allergy.Name</bdi></strong>
+      <span class="status-pill">@((allergy.ReportedSeverity=="severe")?"شدة التفاعل: شديدة":(allergy.ReportedSeverity=="mild")?"شدة التفاعل: خفيفة":(allergy.ReportedSeverity=="moderate")?"شدة التفاعل: متوسطة":"الشدة غير محددة")</span>
+     </div>
+     <div class="allergy-record-facts"><p class="field-help">التفاعل السابق: @allergy.Reaction</p>
+     <p class="field-help">@(allergy.SubstanceKey==null?"غير مرتبطة بمكوّن؛ التقييم غير مكتمل":allergy.SubstanceKey.StartsWith("inactive:")?"مرتبطة بمادة غير فعالة؛ تحتاج مراجعة مختص":"مرتبطة بمادة فعالة من نشرة دواء")</p></div>
+     </div>
      <div class="allergy-actions"><a class="secondary-action" asp-action="EditAllergy" asp-route-id="@allergy.Id"><i class="fa-solid fa-pen"></i> تعديل</a><form asp-action="DeleteAllergy" method="post" onsubmit="return confirm('حذف الحساسية من السجل؟')"><input type="hidden" name="id" value="@allergy.Id" /><input type="hidden" name="version" value="@Convert.ToBase64String(allergy.RowVersion)" /><button type="submit" class="danger-action"><i class="fa-solid fa-trash"></i> حذف</button></form></div>
     </article>
    }
    </div>
   }
-
-  <form asp-action="SaveAllergy" method="post" style="margin-top:28px">
-   <div class="section-heading"><span class="section-icon"><i class="fa-solid fa-plus"></i></span><h3>@(Model.Allergy.Id==0?"إضافة حساسية":"تعديل الحساسية")</h3></div>
-   <input asp-for="Allergy.Id" type="hidden" /><input asp-for="Allergy.Version" type="hidden" />
-   <div class="health-form-grid">
-    <div class="field"><label asp-for="Allergy.Name">اسم الدواء أو المادة</label><input asp-for="Allergy.Name" required maxlength="200" /></div>
-    <div class="field"><label asp-for="Allergy.SubstanceKey">المادة الفعالة المرتبطة</label><select asp-for="Allergy.SubstanceKey"><option value="">غير معروف / غير موجود</option>@foreach(var option in Model.SubstanceOptions){<option value="@option.Key">@option.Value</option>}</select></div>
-    <div class="field"><label asp-for="Allergy.Reaction">وصف التفاعل السابق</label><input asp-for="Allergy.Reaction" required maxlength="500" placeholder="صف ما حدث عند استخدام الدواء" /></div>
-    <div class="field"><label asp-for="Allergy.ReportedSeverity">شدة التفاعل حسب معلوماتك</label><select asp-for="Allergy.ReportedSeverity"><option value="unknown">غير معروفة</option><option value="mild">خفيف</option><option value="severe">شديد</option></select></div>
-   </div>
-   <p class="field-help">مطابقة العائلات الدوائية والحساسية المتصالبة تحتاج مراجعة مختص؛ لا تختر مادة إذا لم تتأكد أنها المقصودة.</p>
-   <button type="submit" class="primary-action"><i class="fa-solid fa-shield-heart"></i> حفظ الحساسية وإعادة المراجعة</button>
-  </form>
+  </div>
+  <button type="submit" form="save-allergy-form" class="primary-action mt-3"><i class="fa-solid fa-shield-heart"></i> حفظ الحساسية</button>
  </section>
 
  <section class="medical-card">
@@ -78,5 +218,8 @@
   <p class="section-intro">اربط كل دواء بنشرته ومادته الفعالة قبل الاعتماد على التنبيهات.</p>
   <div class="card-actions"><a class="primary-action" asp-controller="Medications" asp-action="Search"><i class="fa-solid fa-plus"></i> إضافة دواء مرتبط</a><a class="secondary-action" asp-controller="Home" asp-action="MyMedications"><i class="fa-solid fa-pills"></i> فتح أدويتي</a></div>
  </section>
- <partial name="_HealthReview" model="Model.Review" />
+ <details class="panel my-4 rounded-4 px-3" style="background:#172438;border:1px solid #53647b">
+ <summary class="py-3 fw-bold">تنبيهات عن أدويتك</summary>
+ <partial name="_HealthReview" model="Model.Review" view-data='new ViewDataDictionary(ViewData) { ["InlineHealthReview"] = true }' />
+</details>
 </main>

@@ -37,6 +37,7 @@ namespace Digital_Pharma.Models
         public string? HealthNotes { get; set; }
         public DateTimeOffset? HealthUpdatedAt { get; set; }
         [Timestamp] public byte[] HealthRowVersion { get; set; } = [];
+        public bool RequiresAccountCompletion { get; set; }
         public bool ProfileCompleted { get; set; } = false;
 
         public bool EmailConfirmed { get; set; } = false;

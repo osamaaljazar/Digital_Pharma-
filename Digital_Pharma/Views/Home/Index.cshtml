@@ -23,7 +23,7 @@
         line-height: 1.2; margin-bottom: 16px;
     }
     .hero-section h1 span {
-        background: linear-gradient(135deg, #00c9a7, #0d6efd);
+        background: var(--dp-action-gradient);
         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         background-clip: text;
     }
@@ -44,7 +44,7 @@
     }
     .vs-badge {
         width: 42px; height: 42px;
-        background: linear-gradient(135deg, rgba(0,201,167,0.3), rgba(13,110,253,0.3));
+        background: linear-gradient(135deg, rgba(0,201,167,0.3), rgba(40,181,166,0.3));
         border: 1px solid rgba(255,255,255,0.15);
         border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
@@ -60,7 +60,7 @@
         width: 8px; height: 8px; border-radius: 50%;
     }
     .drug-input-group label .lbl-dot.dot-1 { background: #00c9a7; }
-    .drug-input-group label .lbl-dot.dot-2 { background: #0d6efd; }
+    .drug-input-group label .lbl-dot.dot-2 { background:var(--dp-accent-end); }
     .drug-input-group input {
         width: 100%; padding: 14px 16px;
         background: rgba(255,255,255,0.07);
@@ -78,7 +78,7 @@
     }
     .btn-check-main {
         width: 100%; padding: 16px;
-        background: linear-gradient(135deg, #00c9a7, #0d6efd);
+        background: var(--dp-action-gradient);
         border: none; border-radius: 14px;
         color: white; font-family: 'Tajawal', sans-serif;
         font-size: 1.1rem; font-weight: 700;
@@ -128,7 +128,7 @@
     .stat-item { text-align: center; }
     .stat-item .num {
         font-size: 2rem; font-weight: 800;
-        background: linear-gradient(135deg, #00c9a7, #0d6efd);
+        background: var(--dp-action-gradient);
         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         background-clip: text;
     }
@@ -149,7 +149,7 @@
             <i class="fa-solid fa-shield-heart"></i> تحليل دوائي مساعد
         </div>
         <h1>فحص <span>التداخل الدوائي</span><br>بدقة وذكاء</h1>
-        <a asp-action="History" class="btn btn-outline-light mb-3"><i class="fa-solid fa-clock-rotate-left"></i> الفحوص السابقة</a>
+        <a asp-action="History" class="btn btn-outline-light history-entry-button px-3 py-2 mb-3"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> الفحوص السابقة</a>
         <p>أدخل اسم الدواءين لمراجعة التفاعل المحتمل بينهما مع مراعاة المعلومات الصحية المسجلة</p>
 
         <div class="check-card">
@@ -161,7 +161,7 @@
                             الدواء الأول
                         </label>
                         <div class="medication-photo-field">
-                            <input class="medication-photo-input" type="text" name="drugName1" id="drug1"
+                            <input class="medication-photo-input" type="text" name="drugName1" id="drug1" data-name-suggest-url="@Url.Action("DrugSuggest", "Home")"
                                    placeholder="مثال: Aspirin" required autocomplete="off" />
                             <partial name="_MedicationPhotoPicker" model='"drug1"' />
                         </div>
@@ -173,7 +173,7 @@
                             الدواء الثاني
                         </label>
                         <div class="medication-photo-field">
-                            <input class="medication-photo-input" type="text" name="drugName2" id="drug2"
+                            <input class="medication-photo-input" type="text" name="drugName2" id="drug2" data-name-suggest-url="@Url.Action("DrugSuggest", "Home")"
                                    placeholder="مثال: Warfarin" required autocomplete="off" />
                             <partial name="_MedicationPhotoPicker" model='"drug2"' />
                         </div>

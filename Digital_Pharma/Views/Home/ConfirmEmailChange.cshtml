@@ -1,0 +1,13 @@
+@model string
+@{ ViewData["Title"] = "تأكيد البريد الجديد"; }
+<link rel="stylesheet" href="~/css/doctor-workflow.css" />
+<main class="workflow">
+    <section class="panel">
+        <h1>تأكيد البريد الإلكتروني الجديد</h1>
+        <form asp-action="ConfirmEmailChange" method="post">
+            <input type="hidden" name="token" value="@Model" />
+            <button type="submit" class="action">تأكيد البريد الجديد</button>
+            <a class="action secondary" asp-action="Settings">العودة إلى الإعدادات</a>
+        </form>
+    </section>
+</main>

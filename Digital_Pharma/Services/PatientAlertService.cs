@@ -1,11 +1,19 @@
 using DB.DBB;
 using Digital_Pharma.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using System.Globalization;
 
 namespace Digital_Pharma.Services;
 
-public sealed class PatientAlertService(PharmaDbContext db)
+public sealed class PatientAlertService(PharmaDbContext db, IMemoryCache cache)
 {
+    private static object ReminderKey(int userId, DoseNotification dose) =>
+        (typeof(PatientAlertService), userId, dose.MedicationId, dose.Day, dose.Time);
+
+    public void Snooze(int userId, DoseNotification dose) =>
+        cache.Set(ReminderKey(userId, dose), true, TimeSpan.FromMinutes(15));
+
     public async Task<List<SystemNotification>> CurrentAsync(int userId)
     {
         var now = DoseSchedule.Now;
@@ -25,7 +33,13 @@ public sealed class PatientAlertService(PharmaDbContext db)
             else if (expiry == "soon") alerts.Add(new("expiry", "صلاحية قريبة", $"اقترب تاريخ الصلاحية المسجل لدواء {med.DrugName}.", "Home", "MyMedications", "review"));
 
             foreach (var time in DoseSchedule.Times(med).Where(t => string.CompareOrdinal(t, now.ToString("HH:mm")) <= 0 && !recorded.Contains((med.Id, t))))
-                alerts.Add(new("dose", "جرعة مستحقة غير مسجلة", $"جرعة {med.DrugName} المجدولة عند {time} لم تُسجل بعد.", "Doses", "Index", "review"));
+            {
+                var dose = new DoseNotification(med.Id, now.Date, time, Convert.ToBase64String(med.RowVersion));
+                if (cache.TryGetValue(ReminderKey(userId, dose), out _)) continue;
+                var displayTime = TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture)
+                    .ToString("h:mm tt", CultureInfo.InvariantCulture);
+                alerts.Add(new("dose", med.DrugName, displayTime, "Doses", "Index", "review") { Dose = dose });
+            }
         }
 
         return alerts.OrderBy(a => a.Priority == "urgent" ? 0 : 1).ThenBy(a => a.Kind).ThenBy(a => a.Title).ToList();

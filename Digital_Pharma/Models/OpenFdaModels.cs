@@ -25,5 +25,8 @@ namespace Digital_Pharma.Models
 
         [JsonPropertyName("generic_name")]
         public List<string>? GenericName { get; set; }
+
+        [JsonPropertyName("substance_name")]
+        public List<string>? SubstanceName { get; set; }
     }
 }

@@ -1,15 +1,17 @@
 @model MedicationDashboard
+@using Digital_Pharma.Services
 @{
     ViewData["Title"] = "أدويتي";
 }
 
 @section HeadStyles {
+<link rel="stylesheet" href="~/css/medication-cards.css" asp-append-version="true" />
 <style>
     .meds-page { padding: 44px 0 60px; }
     .page-header { text-align:center; margin-bottom:40px; }
     .page-header .ph-icon {
         width:68px; height:68px;
-        background: linear-gradient(135deg,rgba(0,201,167,.2),rgba(13,110,253,.2));
+        background: linear-gradient(135deg,rgba(0,201,167,.2),rgba(40,181,166,.2));
         border:1.5px solid rgba(0,201,167,.3);
         border-radius:50%; margin:0 auto 16px;
         display:flex; align-items:center; justify-content:center;
@@ -47,9 +49,10 @@
         box-shadow:0 0 0 3px rgba(0,201,167,.12);
     }
     .btn-add {
-        padding:12px 22px;
-        background:linear-gradient(135deg,#00c9a7,#0d6efd);
-        border:none; border-radius:10px; color:white;
+        padding:14px 24px;
+        background:var(--dp-brand-gradient);
+        border:1px solid #65d9f0; border-radius:10px; color:white;
+        text-decoration:none; min-height:52px; width:fit-content;
         font-family:'Tajawal',sans-serif; font-size:.92rem; font-weight:700;
         cursor:pointer; transition:all .3s; white-space:nowrap;
         box-shadow:0 6px 18px rgba(0,201,167,.28);
@@ -80,16 +83,13 @@
     .med-item:hover { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.14); }
     .med-icon {
         width:44px; height:44px; border-radius:11px;
-        background:linear-gradient(135deg,rgba(0,201,167,.2),rgba(13,110,253,.2));
+        background:linear-gradient(135deg,rgba(0,201,167,.2),rgba(40,181,166,.2));
         border:1px solid rgba(0,201,167,.2);
         display:flex; align-items:center; justify-content:center;
         color:#00c9a7; font-size:1rem; flex-shrink:0;
     }
     .med-info { flex:1; }
-    .med-info .med-name { font-size:1rem; font-weight:700; color:white; margin-bottom:3px; }
-    .med-info .med-notes { font-size:.8rem; color:rgba(255,255,255,.45); }
-    .med-info .med-date { font-size:.75rem; color:rgba(255,255,255,.3); margin-top:3px; }
-    .med-actions { display:flex; gap:8px; }
+    .med-item.medication-card .med-name { font-size:clamp(1.35rem, 2.2vw, 1.65rem); font-weight:800; color:#fff; line-height:1.35; margin:0 0 8px; overflow-wrap:anywhere; }
     .btn-check-drug {
         padding:8px 14px;
         background:rgba(0,201,167,.12);
@@ -118,8 +118,8 @@
     .empty-state p { font-size:.95rem; }
     /* Info note */
     .info-note {
-        background:rgba(13,110,253,.08);
-        border:1px solid rgba(13,110,253,.18);
+        background:rgba(40,181,166,.08);
+        border:1px solid rgba(40,181,166,.18);
         border-radius:12px; padding:14px 18px;
         display:flex; align-items:flex-start; gap:12px;
         margin-bottom:24px;
@@ -134,7 +134,6 @@
         .add-row { grid-template-columns:1fr; }
         .stats-strip { gap:10px; }
         .med-item { flex-direction:column; align-items:flex-start; }
-        .med-actions { width:100%; }
     }
 </style>
 }
@@ -167,17 +166,9 @@
         }
 
         <!-- Info note -->
-        <div class="info-note">
-            <i class="fa-solid fa-circle-info"></i>
-            <span>
-                اربط الدواء بنشرته ومواده الفعالة لمراجعته وفق الحساسيات والحالات الصحية. التقييم جزئي، ولا يضمن غياب التنبيه سلامة الاستخدام.
-            </span>
-        </div>
-
         <!-- Add medication form -->
         <div class="add-card">
-            <div class="ac-title"><i class="fa-solid fa-plus-circle"></i> إضافة دواء جديد</div>
-            <a class="btn-add" asp-controller="Medications" asp-action="Search">إضافة دواء</a>
+            <a class="btn-add" asp-controller="Medications" asp-action="Search"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة دواء جديد</a>
             <a class="btn-check-drug" asp-controller="Health" asp-action="Review">عرض مراجعة الأدوية الحالية</a>
 
         </div>
@@ -199,17 +190,21 @@
                 </div>
                 </div>
             </div>
-            <p class="field-help">نسبة الالتزام تحسب الجرعات التي سجلتها فقط: @Model.TakenLast7Days تم تناولها و@Model.SkippedLast7Days تم تخطيها. المواعيد غير المسجلة لا تُفترض تلقائياً.</p>
         }
 
-        @if (ViewBag.HealthReview is HealthReview review) { <partial name="_HealthReview" model="review" /> }
 
         @if (Model.Medications.Count > 0)
         {
-            <section class="med-organizer" aria-labelledby="med-organizer-title">
-                <div class="organizer-heading"><div><h2 id="med-organizer-title">تنظيم القائمة</h2><p>ابحث أو رتّب أدويتك دون مغادرة الصفحة.</p></div><span id="med-visible-count" aria-live="polite">@Model.Medications.Count دواء</span></div>
+            <section class="med-organizer" aria-label="تصفية قائمة أدويتي">
+                <datalist id="saved-medication-names">
+                    @foreach (var medication in Model.Medications)
+                    {
+                        <option value="@medication.DrugName"></option>
+                    }
+                </datalist>
+                <span id="med-visible-count" class="visually-hidden" aria-live="polite">@Model.Medications.Count دواء</span>
                 <div class="organizer-controls">
-                    <div class="field organizer-search"><label for="med-search">البحث بالاسم</label><div class="search-input-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="med-search" type="search" placeholder="اكتب اسم الدواء" autocomplete="off" /></div></div>
+                    <div class="field organizer-search"><label for="med-search">البحث عن اسم</label><div class="search-input-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="med-search" data-name-suggest-list="saved-medication-names" type="search" placeholder="اكتب اسم الدواء" autocomplete="off" /></div></div>
                     <div class="field"><label for="med-filter">عرض</label><select id="med-filter"><option value="all">كل الأدوية</option><option value="active">المستمرة</option><option value="stopped">المتوقفة</option><option value="stock-alert">منخفضة أو نافدة</option><option value="expiry-alert">قريبة أو منتهية الصلاحية</option></select></div>
                     <div class="field"><label for="med-sort">الترتيب</label><select id="med-sort"><option value="newest">الأحدث إضافة</option><option value="name">الاسم</option><option value="stock">الأقل مخزوناً</option><option value="expiry">الأقرب صلاحية</option></select></div>
                     <button id="med-organizer-reset" class="organizer-reset" type="button"><i class="fa-solid fa-rotate-left"></i> مسح</button>
@@ -233,28 +228,40 @@
                     var stockState=MedicationInsights.StockState(med);
                     var expiryState=MedicationInsights.ExpiryState(med);
                     var remainingDays=MedicationInsights.RemainingDays(med);
-                    <article class="med-item medication-card" data-medication-card data-name="@med.DrugName.ToLowerInvariant()" data-state="@(med.IsStopped?"stopped":"active")" data-stock-state="@stockState" data-expiry-state="@expiryState" data-stock="@(med.Quantity?.ToString(System.Globalization.CultureInfo.InvariantCulture)??"999999999")" data-expiry="@(med.ExpiryDate?.ToString("yyyy-MM-dd")??"9999-12-31")" data-original-order="@medicationIndex">
-                        <div class="med-icon"><i class="fa-solid fa-capsules"></i></div>
+                    var label = HealthReviewEngine.ReadLabel(med);
+                    var labelUrl = Guid.TryParse(med.LabelId, out var labelId)
+                        ? Guid.TryParse(label?.Id, out var storedId) && storedId == labelId
+                            ? label!.SourceUrl
+                            : new DrugLabel { Id = labelId.ToString() }.SourceUrl
+                        : null;
+                    <article class="med-item medication-card" data-speech-card data-medication-card data-name="@med.DrugName.ToLowerInvariant()" data-state="@(med.IsStopped?"stopped":"active")" data-stock-state="@stockState" data-expiry-state="@expiryState" data-stock="@(med.Quantity?.ToString(System.Globalization.CultureInfo.InvariantCulture)??"999999999")" data-expiry="@(med.ExpiryDate?.ToString("yyyy-MM-dd")??"9999-12-31")" data-original-order="@medicationIndex">
                         <div class="med-info">
-                            <div class="med-name">@med.DrugName</div>
-                            <span class="status-pill @(med.IsStopped?"stopped":"")"><i class="fa-solid @(med.IsStopped?"fa-box-archive":"fa-circle-check")"></i> @(med.IsStopped?"متوقف — الأرشيف":"مستمر")</span>
+                            <header class="saved-medication-head">
+                                <div class="med-icon"><i class="fa-solid fa-capsules" aria-hidden="true"></i></div>
+                                <div class="saved-medication-name">
+                                    <h3 class="med-name"><bdi>@med.DrugName</bdi></h3>
+                                    <span class="status-pill @(med.IsStopped?"stopped":"")"><i class="fa-solid @(med.IsStopped?"fa-box-archive":"fa-circle-check")" aria-hidden="true"></i> @(med.IsStopped?"متوقف — الأرشيف":"مستمر")</span>
+                                </div>
+                            </header>
                             @if(!med.IsStopped && stockState=="empty"){<span class="med-alert danger"><i class="fa-solid fa-box-open"></i> نفد المخزون المسجل</span>}
                             else if(!med.IsStopped && stockState=="low"){<span class="med-alert warning"><i class="fa-solid fa-box"></i> المخزون منخفض@(remainingDays.HasValue?$" — نحو {remainingDays:0.#} يوم":"")</span>}
                             @if(!med.IsStopped && expiryState=="expired"){<span class="med-alert danger"><i class="fa-solid fa-calendar-xmark"></i> منتهي الصلاحية — لا تستخدمه قبل سؤال الصيدلي</span>}
                             else if(!med.IsStopped && expiryState=="soon"){<span class="med-alert warning"><i class="fa-regular fa-calendar"></i> تنتهي الصلاحية خلال 30 يوماً</span>}
                             <div class="med-overview">
-                                <div class="med-fact"><small>الجرعة</small><strong>@(med.DoseAmount.HasValue?med.DoseAmount.Value.ToString("0.###")+" "+MedicationCardInput.UnitName(med.DoseUnit):"غير مسجلة")</strong></div>
-                                <div class="med-fact"><small>المواعيد</small><strong>@(med.ScheduleKind=="daily"?med.DailyTimes:med.ScheduleKind=="as_needed"?"عند الحاجة":"غير محددة")</strong></div>
                                 <div class="med-fact"><small>الكمية</small><strong>@(med.Quantity.HasValue?med.Quantity.Value.ToString("0.###")+" "+MedicationCardInput.UnitName(med.QuantityUnit):"غير مسجلة")</strong></div>
+                                <div class="med-fact"><small>المواعيد</small>@if (med.ScheduleKind == "daily")
+                                    {
+                                        <strong class="med-time-list" dir="ltr">
+                                            @foreach (var time in MedicationCardInput.Times(med.DailyTimes))
+                                            {
+                                                <span>@(TimeOnly.TryParseExact(time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var slot) ? slot.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : time)</span>
+                                            }
+                                        </strong>
+                                    }
+                                    else { <strong>@(med.ScheduleKind == "as_needed" ? "عند الحاجة" : "غير محددة")</strong> }</div>
+                                <div class="med-fact"><small>الجرعة</small><strong>@(med.DoseAmount.HasValue?med.DoseAmount.Value.ToString("0.###")+" "+MedicationCardInput.UnitName(med.DoseUnit):"غير مسجلة")</strong></div>
                             </div>
-                            <details class="med-details"><summary>التفاصيل والمصدر</summary><div class="med-details-content">
-                                <span>الصلاحية: @(med.ExpiryDate?.ToString("yyyy-MM-dd")??"غير مسجلة")</span>
-                                @if(!string.IsNullOrWhiteSpace(med.Instructions)){<span>التعليمات: @med.Instructions</span>}
-                                <span>@(med.LabelId==null ? "غير مرتبط بنشرة — التقييم غير مكتمل" : "مرتبط بنشرة؛ راجع المواد الفعالة والتنبيهات")</span>
-                                @if (!string.IsNullOrEmpty(med.Notes)){<span><i class="fa-solid fa-note-sticky"></i> @med.Notes</span>}
-                                <span><i class="fa-regular fa-calendar"></i> أُضيف: @med.CreatedAt.ToString("dd/MM/yyyy")</span>
-                                @if(med.Quantity.HasValue && med.DoseAmount.HasValue && !MedicationInsights.CanDeduct(med)){<span>الخصم التلقائي متوقف لأن وحدة الجرعة لا تطابق وحدة المخزون.</span>}
-                            </div></details>
+                            <div class="med-quick-details">
                             <details class="med-details restock-box"><summary><i class="fa-solid fa-boxes-stacked"></i> إضافة عبوة أو كمية جديدة</summary>
                                 <form asp-controller="Medications" asp-action="AddStock" method="post" class="restock-form">
                                     <input type="hidden" name="Id" value="@med.Id" /><input type="hidden" name="Version" value="@Convert.ToBase64String(med.RowVersion)" />
@@ -264,19 +271,37 @@
                                     <button class="secondary-action" type="submit"><i class="fa-solid fa-plus"></i> تحديث المخزون</button>
                                 </form>
                             </details>
-                            <div class="card-actions"><a class="secondary-action" asp-controller="Medications" asp-action="Edit" asp-route-id="@med.Id"><i class="fa-solid fa-pen"></i> تعديل البطاقة</a><a class="secondary-action" asp-controller="Medications" asp-action="Search" asp-route-medicationId="@med.Id" asp-route-q="@med.DrugName"><i class="fa-solid fa-link"></i> تحديث النشرة</a></div>
-                        </div>
-                        <div class="med-actions">
-                            <a href="/Home/DrugInfo?name=@Uri.EscapeDataString(med.DrugName)" class="btn-check-drug">
-                                <i class="fa-solid fa-book-medical"></i> معلومات
-                            </a>
-                            <form asp-action="DeleteMedication" method="post" style="margin:0"
-                                  onsubmit="return confirm('هل تريد حذف هذا الدواء من قائمتك؟')">
-                                <input type="hidden" name="id" value="@med.Id" />
-                                <button type="submit" class="btn-del-med">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </form>
+                            <details class="med-details"><summary>التفاصيل والمصدر</summary><div class="med-details-content">
+                                <span>الصلاحية: @(med.ExpiryDate?.ToString("yyyy-MM-dd")??"غير مسجلة")</span>
+                                @if(!string.IsNullOrWhiteSpace(med.Instructions)){<span>التعليمات: @med.Instructions</span>}
+                                @if (labelUrl != null)
+                                {
+                                    <a class="medication-label-link" href="@labelUrl" target="_blank" rel="noopener noreferrer">
+                                        فتح نشرة الدواء <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span>لا توجد نشرة مرتبطة بهذا الدواء.</span>
+                                }
+                                <a class="medication-label-link" asp-controller="Medications" asp-action="Search" asp-route-medicationId="@med.Id" asp-route-q="@med.DrugName"><i class="fa-solid fa-link" aria-hidden="true"></i> تغيير النشرة المرتبطة</a>
+                                @if (!string.IsNullOrEmpty(med.Notes)){<span><i class="fa-solid fa-note-sticky"></i> @med.Notes</span>}
+                                <span><i class="fa-regular fa-calendar"></i> أُضيف: @med.CreatedAt.ToString("dd/MM/yyyy")</span>
+                                @if(med.Quantity.HasValue && med.DoseAmount.HasValue && !MedicationInsights.CanDeduct(med)){<span>الخصم التلقائي متوقف لأن وحدة الجرعة لا تطابق وحدة المخزون.</span>}
+                            </div></details>
+                            </div>
+                            <div class="saved-medication-footer">
+                                <div class="card-actions">
+                                    <a class="primary-action" asp-controller="Medications" asp-action="Edit" asp-route-id="@med.Id"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> الجرعات والمواعيد</a>
+                                    <a class="secondary-action" asp-controller="Home" asp-action="DrugInfo" asp-route-name="@med.DrugName"><i class="fa-solid fa-book-medical" aria-hidden="true"></i> معلومات الدواء</a>
+                                </div>
+                                <form asp-action="DeleteMedication" method="post" onsubmit="return confirm('هل تريد حذف هذا الدواء من قائمتك؟')">
+                                    <input type="hidden" name="id" value="@med.Id" />
+                                    <button type="submit" class="btn-del-med" aria-label="حذف @med.DrugName" title="حذف الدواء">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
                     </article>
                     medicationIndex++;
@@ -285,12 +310,20 @@
             <div class="empty-clinical organizer-empty" id="med-organizer-empty" hidden><i class="fa-solid fa-filter-circle-xmark"></i><strong>لا توجد أدوية مطابقة</strong><p>جرّب كلمة أخرى أو امسح التصفية.</p></div>
         }
 
+        @if (ViewBag.HealthReview is HealthReview review)
+        {
+            <details class="panel my-4 rounded-4 px-3" style="background:#172438;border:1px solid #53647b">
+                <summary class="py-3 fw-bold">تنبيهات عن أدويتك</summary>
+                <partial name="_HealthReview" model="review" view-data='new ViewDataDictionary(ViewData) { ["InlineHealthReview"] = true }' />
+            </details>
+        }
+
         <!-- Bottom links -->
         <div style="margin-top:32px; display:flex; gap:12px; flex-wrap:wrap">
-            <a asp-action="Index" style="padding:12px 22px; background:rgba(0,201,167,.1); border:1px solid rgba(0,201,167,.25); border-radius:10px; color:#00c9a7; text-decoration:none; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:7px">
+            <a asp-action="Index" style="padding:14px 24px; background:rgba(0,201,167,.1); border:1px solid rgba(0,201,167,.25); border-radius:10px; color:#00c9a7; text-decoration:none; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:7px">
                 <i class="fa-solid fa-magnifying-glass-plus"></i> فحص تداخل الأدوية
             </a>
-            <a asp-action="PregnancyDrugs" style="padding:12px 22px; background:rgba(255,107,157,.1); border:1px solid rgba(255,107,157,.25); border-radius:10px; color:#ff6b9d; text-decoration:none; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:7px">
+            <a asp-action="PregnancyDrugs" style="padding:14px 24px; background:rgba(255,107,157,.1); border:1px solid rgba(255,107,157,.25); border-radius:10px; color:#ff6b9d; text-decoration:none; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:7px">
                 <i class="fa-solid fa-baby"></i> أدوية الحمل الخطرة
             </a>
         </div>

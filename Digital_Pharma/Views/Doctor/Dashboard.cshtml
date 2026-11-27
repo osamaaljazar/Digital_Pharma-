@@ -1,14 +1,13 @@
 @{ ViewData["Title"]="بوابة الطبيب"; }
-<link rel="stylesheet" href="~/css/doctor-workflow.css" />
-<main class="workflow">
-    <span class="eyebrow">DIGITAL PHARMA · بوابة الطبيب</span>
-    <h1>مرحباً، @User.Identity?.Name</h1>
-    <section class="panel">
-        <span class="status">حساب طبيب معتمد</span>
-        <h2 style="margin-top:24px">المتابعة المهنية تبدأ من هنا</h2>
-        <p class="muted">راجع طلبات المتابعة واقبلها لفتح بيانات المرضى الذين وافقوا على مشاركتها معك. الاطلاع متاح أثناء سريان الربط والاعتماد فقط.</p>
-        <a asp-controller="Care" asp-action="Patients" class="action">مرضاي وطلبات المتابعة</a>
-        <a asp-action="Status" class="action">عرض بيانات الاعتماد وسجل الطلب</a>
-    </section>
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<main class="workflow professional-workspace">
+ <header class="workspace-heading">
+  <div><h1>بوابة الطبيب</h1><p class="muted">@User.Identity?.Name</p></div>
+  <span class="status">طبيب معتمد</span>
+ </header>
+ <nav class="workspace-shortcuts" aria-label="اختصارات بوابة الطبيب">
+  <a asp-controller="Care" asp-action="Patients"><span class="workspace-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span><strong>مرضاي وطلبات المتابعة</strong><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+  <a asp-controller="Reports" asp-action="Inbox"><span class="workspace-icon"><i class="fa-solid fa-file-medical" aria-hidden="true"></i></span><strong>التقارير الواردة</strong><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+  <a asp-action="Status"><span class="workspace-icon"><i class="fa-solid fa-id-card" aria-hidden="true"></i></span><strong>بيانات الاعتماد</strong><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+ </nav>
 </main>
-

@@ -37,6 +37,33 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
         return await SendMessageAsync(recipient,subject,html,cancellationToken);
     }
 
+    public Task<bool> SendEmailChangeAsync(string recipient, string url, CancellationToken cancellationToken)
+    {
+        var encodedUrl = WebUtility.HtmlEncode(url);
+        var html = $"""
+            <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
+              <h2>تأكيد البريد الإلكتروني الجديد</h2>
+              <p>افتح الرابط وأنت مسجّل الدخول إلى حسابك في Digital Pharma.</p>
+              <p><a href="{encodedUrl}">تأكيد البريد الجديد</a></p>
+              <p>ينتهي الرابط خلال 30 دقيقة. إذا لم تطلب تغيير البريد، فتجاهل هذه الرسالة.</p>
+            </div>
+            """;
+        return SendMessageAsync(recipient, "تغيير بريد Digital Pharma", html, cancellationToken);
+    }
+
+    public Task<bool> SendEmailCodeAsync(string recipient, string code, CancellationToken cancellationToken)
+    {
+        var html = $"""
+            <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
+              <h2>رمز تأكيد البريد الإلكتروني</h2>
+              <p>أدخل هذا الرمز في Digital Pharma لتأكيد بريدك.</p>
+              <p dir="ltr" style="font-size:28px;font-weight:bold">{WebUtility.HtmlEncode(code)}</p>
+              <p>تنتهي صلاحية الرمز خلال 10 دقائق.</p>
+            </div>
+            """;
+        return SendMessageAsync(recipient, "رمز تأكيد بريد Digital Pharma", html, cancellationToken);
+    }
+
     private async Task<bool> SendMessageAsync(string recipient,string subject,string html,CancellationToken cancellationToken)
     {
         if (string.Equals(configuration["Email:Provider"], "Brevo", StringComparison.OrdinalIgnoreCase))

@@ -5,7 +5,12 @@
         const message = document.createElement('div');
         message.className = `dp-chat-message ${role} ${extraClass}`.trim();
         message.textContent = text;
+        if (role === 'ai' && extraClass !== 'loading') {
+            message.dataset.speechCard = '';
+            message.dataset.speechTitle = 'رد المساعد';
+        }
         container.appendChild(message);
+        if (message.hasAttribute('data-speech-card')) document.dispatchEvent(new Event('reading:content-added'));
         container.scrollTop = container.scrollHeight;
         return message;
     }
@@ -96,6 +101,7 @@
         });
         form.addEventListener('submit', async event => {
             event.preventDefault();
+            if (form.querySelector('button[type="submit"]')?.disabled) return;
             const question = input.value.trim();
             if (question.length < 2) return;
             input.value = '';

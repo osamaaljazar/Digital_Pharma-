@@ -1,7 +1,7 @@
 .patient-page { max-width: 1120px; margin: 0 auto; padding: 42px 20px 70px; color: #eef5ff; }
 .patient-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 20px; margin-bottom: 28px; padding: 26px 28px; border: 1px solid rgba(255,255,255,.1); border-radius: 22px; background: linear-gradient(135deg,rgba(18,36,59,.96),rgba(22,47,70,.82)); box-shadow: 0 20px 50px rgba(3,10,24,.22); }
 .patient-hero::after { content:""; position:absolute; width:230px; height:230px; left:-80px; top:-125px; border-radius:50%; background:radial-gradient(circle,rgba(0,201,167,.18),transparent 68%); pointer-events:none; }
-.patient-hero-icon { width: 64px; height: 64px; display:flex; align-items:center; justify-content:center; border-radius:18px; color:#1de0c0; font-size:1.55rem; background:linear-gradient(135deg,rgba(0,201,167,.18),rgba(13,110,253,.18)); border:1px solid rgba(0,201,167,.24); }
+.patient-hero-icon { width: 64px; height: 64px; display:flex; align-items:center; justify-content:center; border-radius:18px; color:#1de0c0; font-size:1.55rem; background:linear-gradient(135deg,rgba(0,201,167,.18),rgba(40,181,166,.18)); border:1px solid rgba(0,201,167,.24); }
 .patient-hero h1 { margin:0 0 5px; font-size:2rem; font-weight:800; }
 .patient-hero p { margin:0; color:#aebdd1; line-height:1.75; max-width:720px; }
 .hero-chip { position:relative; z-index:1; display:inline-flex; align-items:center; gap:8px; padding:9px 13px; border-radius:999px; color:#bff9ef; background:rgba(0,201,167,.1); border:1px solid rgba(0,201,167,.2); font-weight:700; white-space:nowrap; }
@@ -27,7 +27,7 @@
 .condition-chip { position:relative; display:flex; align-items:center; gap:9px; min-height:46px; margin:0!important; padding:10px 12px; border:1px solid rgba(255,255,255,.1); border-radius:12px; color:#cbd7e7; background:rgba(255,255,255,.035); cursor:pointer; }
 .condition-chip:has(input:checked) { color:#eafffb; border-color:rgba(0,201,167,.38); background:rgba(0,201,167,.1); }
 .condition-chip input { width:18px!important; height:18px; accent-color:#00c9a7; }
-.primary-action { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:46px; padding:11px 20px; border:0; border-radius:11px; color:#062b25; background:linear-gradient(135deg,#21d6b7,#54cfe3); font:inherit; font-weight:800; text-decoration:none; cursor:pointer; box-shadow:0 9px 24px rgba(0,201,167,.18); }
+.primary-action { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:46px; padding:11px 20px; border:0; border-radius:11px; color:var(--dp-accent-ink); background:var(--dp-action-gradient); font:inherit; font-weight:800; text-decoration:none; cursor:pointer; box-shadow:0 9px 24px rgba(0,201,167,.18); }
 .secondary-action { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px; border:1px solid rgba(112,190,208,.35); border-radius:10px; color:#bdeff5; background:rgba(52,128,151,.11); text-decoration:none; font-weight:700; }
 .danger-action { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:8px 13px; border:1px solid rgba(255,93,109,.27); border-radius:9px; color:#ff9daa; background:rgba(255,71,87,.08); font:inherit; cursor:pointer; }
 
@@ -49,10 +49,9 @@
 .med-details-content { display:grid; gap:7px; margin-top:11px; color:#aebdd0; font-size:.84rem; line-height:1.7; }
 .med-item.medication-card { align-items:flex-start; padding:20px; border-radius:17px; background:rgba(20,36,57,.72); border-color:rgba(255,255,255,.09); box-shadow:0 12px 30px rgba(2,8,20,.12); }
 .med-item.medication-card:hover { transform:translateY(-1px); border-color:rgba(0,201,167,.22); background:rgba(23,42,65,.82); }
-.med-item.medication-card .med-name { font-size:1.08rem; margin-bottom:7px; }
 .med-item.medication-card .med-icon { width:48px; height:48px; border-radius:14px; }
 .medication-card[hidden] { display:none!important; }
-.med-organizer { margin:20px 0; padding:18px; border:1px solid rgba(255,255,255,.09); border-radius:17px; background:rgba(20,36,57,.65); }
+.med-organizer { margin:14px 0; padding:10px 14px; border:1px solid rgba(255,255,255,.09); border-radius:17px; background:rgba(20,36,57,.65); }
 .organizer-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:15px; }
 .organizer-heading h2 { margin:0 0 3px; font-size:1.05rem; color:#fff; }
 .organizer-heading p { margin:0; color:#91a3ba; font-size:.82rem; }
@@ -79,14 +78,17 @@
 .dose-highlight strong { display:block; margin-top:5px; font-size:1.05rem; }
 .dose-timeline { position:relative; display:grid; gap:14px; margin:22px 0; }
 .dose-timeline::before { content:""; position:absolute; right:22px; top:22px; bottom:22px; width:2px; background:linear-gradient(#00c9a7,rgba(0,201,167,.08)); }
-.dose-entry { position:relative; margin-right:48px; padding:18px 20px; border:1px solid rgba(255,255,255,.09); border-radius:16px; background:rgba(20,36,57,.78); }
+.dose-entry { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:12px; margin-right:48px; padding:14px 18px; border:1px solid rgba(255,255,255,.09); border-radius:16px; background:rgba(20,36,57,.78); }
 .dose-entry::before { content:""; position:absolute; right:-35px; top:22px; width:12px; height:12px; border-radius:50%; background:#0f1c30; border:3px solid #26d1b4; box-shadow:0 0 0 5px rgba(0,201,167,.1); }
-.dose-entry-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.dose-entry h3 { margin:0; font-size:1.05rem; }
-.dose-time { color:#48ddc5; font-weight:800; direction:ltr; }
-.dose-entry p { margin:8px 0; color:#aebdd0; }
+.dose-entry-content { grid-area:1 / 1; min-width:0; }
+.dose-entry h3 { min-width:0; margin:0; font-size:clamp(1.5rem, 3vw, 1.85rem); font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+.dose-entry .status-pill[data-dose-status="unrecorded"] { color:#d2dce9; background:#26374c; border-color:#53677f; }
+.dose-entry .status-pill[data-dose-status="taken"] { color:#bbf7d0; background:#153e31; border-color:#2e7552; }
+.dose-entry .status-pill[data-dose-status="skipped"] { color:#fecdd3; background:#512733; border-color:#984453; }
+.dose-time { grid-area:1 / 2; color:#48ddc5; font-size:clamp(1.5rem, 3.2vw, 2rem); font-weight:800; direction:ltr; }
+.dose-entry p { margin:5px 0; color:#aebdd0; }
 .dose-entry form { display:flex; flex-wrap:wrap; gap:9px; }
-.dose-entry form .primary-action,.dose-entry form .secondary-action { margin:0; }
+.dose-entry form .btn { min-height:44px; }
 
 .empty-clinical { padding:40px 20px; text-align:center; border:1px dashed rgba(255,255,255,.14); border-radius:17px; color:#9aabc0; background:rgba(255,255,255,.025); }
 .empty-clinical i { display:block; margin-bottom:12px; color:#42d8c0; font-size:2rem; }
@@ -94,3 +96,60 @@
 
 @media(max-width:800px){.patient-hero{grid-template-columns:56px 1fr}.patient-hero-icon{width:54px;height:54px}.hero-chip{grid-column:1/-1;width:max-content}.summary-grid,.condition-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.allergy-list{grid-template-columns:1fr}.med-overview{grid-template-columns:1fr 1fr}.organizer-controls{grid-template-columns:1fr 1fr}.organizer-search{grid-column:1/-1}}
 @media(max-width:560px){.patient-page{padding:26px 14px 50px}.patient-hero{padding:20px 17px;gap:13px}.patient-hero h1{font-size:1.55rem}.patient-hero p{font-size:.88rem}.summary-grid,.health-form-grid,.condition-grid,.dose-overview,.med-overview,.restock-form,.organizer-controls{grid-template-columns:1fr}.organizer-search{grid-column:auto}.organizer-heading{align-items:flex-start}.medical-card{padding:18px}.section-intro{margin-right:0}.primary-action,.secondary-action{width:100%}.dose-entry{margin-right:38px}.dose-timeline::before{right:17px}.dose-entry::before{right:-28px}}
+
+.med-time-list { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.25rem .55rem; }
+.med-time-list span { white-space:nowrap; }
+
+.health-records,
+.allergy-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .65rem;
+    margin-block: 1rem;
+}
+.health-record {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .8rem 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid #33465b;
+    border-radius: 15px;
+    background: #1b2a3d;
+}
+.condition-record-name {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-inline-size: 0;
+}
+.condition-record-name strong,
+.allergy-list .allergy-card-header strong {
+    font-size: 1.2rem;
+    color: #f4f9ff;
+    overflow-wrap: anywhere;
+}
+.condition-record-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    flex: none;
+    border-radius: 12px;
+    background: #213e4b;
+    color: var(--dp-link);
+}
+.health-record form { margin: 0; }
+.health-record .health-record-remove { min-block-size: 44px; padding-inline: .85rem; border-radius: 999px; }
+.allergy-record-body { flex: 1 1 17rem; min-inline-size: 0; }
+.allergy-list .allergy-card-header { justify-content: flex-start; flex-wrap: wrap; }
+.allergy-record-body .field-help { font-size: .95rem; margin-block: .35rem 0; overflow-wrap: anywhere; }
+.allergy-list .allergy-actions { margin-block: 0; }
+.allergy-list .allergy-actions .secondary-action { width: auto; }
+
+.allergy-list .allergy-card { padding: .65rem .85rem; gap: .4rem .85rem; }
+.allergy-list .allergy-card-header { margin-block-end: .2rem; }
+.allergy-record-facts { display: flex; flex-wrap: wrap; gap: .05rem 1rem; }
+.allergy-record-facts .field-help { margin: 0; }
+.allergy-list .allergy-actions :is(.secondary-action, .danger-action) { min-block-size: 44px; padding: .35rem .65rem; border-radius: 999px; }

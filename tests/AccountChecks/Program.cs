@@ -171,8 +171,12 @@ async Task<HttpResponseMessage> Post(HttpClient client, string path, Dictionary<
 }
 Dictionary<string,string> Signup(string email) => new()
 {
-    ["userName"] = "Test Patient", ["email"] = email, ["password"] = password,
-    ["phoneNumber"] = "", ["dateOfBirth"] = "2000-01-01"
+    ["email"] = email, ["password"] = password, ["confirmPassword"] = password, ["accountType"] = "patient"
+};
+Dictionary<string,string> Completion() => new()
+{
+    ["userName"] = "Test Patient", ["phoneNumber"] = "0791234567", ["phoneCountryCode"] = "962",
+    ["dateOfBirth"] = "2000-01-01", ["gender"] = "male", ["acceptsMedicationResponsibility"] = "true"
 };
 string DecodeMail(string mailText)
 {
@@ -182,19 +186,20 @@ string DecodeMail(string mailText)
     }
     return WebUtility.HtmlDecode(mailText.Replace("=\r\n","").Replace("=\n","").Replace("=3D","=",StringComparison.OrdinalIgnoreCase).Replace("=3F","?",StringComparison.OrdinalIgnoreCase));
 }
-async Task<HttpResponseMessage> ConfirmLatest(HttpClient client)
+async Task<HttpResponseMessage> ConfirmLatest(HttpClient client, bool completeAccount = true)
 {
-    Uri? link=null;
-    for(var i=0;i<30 && link==null;i++){
-      foreach(var file in Directory.GetFiles(mailPickup).OrderByDescending(path=>File.GetLastWriteTimeUtc(path))){
-        var match=Regex.Match(DecodeMail(await File.ReadAllTextAsync(file)),@"https?://[^\s""<>]+/Home/ConfirmEmail\?token=[A-Za-z0-9_-]+");
-        if(match.Success){link=new Uri(match.Value);break;}
-      }
-      if(link==null)await Task.Delay(100);
+    foreach (var file in Directory.GetFiles(mailPickup).OrderByDescending(File.GetLastWriteTimeUtc))
+    {
+        var mail = DecodeMail(await File.ReadAllTextAsync(file));
+        var match = Regex.Match(mail, @">([0-9]{6})</p>");
+        if (!match.Success) continue;
+        Check(!mail.Contains("/Home/ConfirmEmail", StringComparison.Ordinal), "Confirmation email contains a code");
+        var token = await Token(client, "/Home/VerifyEmailNotice");
+        var confirmed = await Post(client, "/Home/VerifyEmailCode", new() { ["code"] = match.Groups[1].Value }, token);
+        if (!completeAccount || confirmed.Headers.Location?.OriginalString != "/Home/CompleteAccount") return confirmed;
+        return await Post(client, "/Home/CompleteAccount", Completion(), await Token(client, "/Home/CompleteAccount"));
     }
-    if(link==null)throw new Exception("Confirmation email URL was not generated.");
-    Check(link.GetLeftPart(UriPartial.Authority)==address,"Confirmation email uses the configured public origin");
-    return await client.GetAsync(link);
+    throw new Exception("Confirmation code was not generated.");
 }
 try
 {
@@ -208,6 +213,8 @@ try
     start.ArgumentList.Add(Path.Combine(project, $"bin/{appConfiguration}/net10.0/Digital_Pharma.dll"));
     start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
     start.Environment["ASPNETCORE_URLS"] = address;
+    if (!args.Contains("--verify-azure-speech"))
+        start.Environment["AzureSpeech__Key"] = "";
     start.Environment["Gemini__ApiKey"] = ""; // Deterministic unavailable-source UI; never call paid AI in account checks.
     start.Environment["ConnectionStrings__DigitalPharmaDB"] = cs;
     start.Environment["DataProtection__KeyPath"] = testKeyPath;
@@ -234,21 +241,34 @@ try
     await Post(anonymous, "/Home/SignUp", bad);
     bad = Signup("weak@example.test"); bad["password"] = "short";
     await Post(anonymous, "/Home/SignUp", bad);
-    bad = Signup("future@example.test"); bad["dateOfBirth"] = "2099-01-01";
-    await Post(anonymous, "/Home/SignUp", bad);
-    Check(!await database.Users.AnyAsync(), "Invalid email, short password and future birth rejected");
+    Check(!await database.Users.AnyAsync(), "Invalid email and short password rejected");
     using var alice = Client();
     var registered = await Post(alice, "/Home/SignUp", Signup(" ALICE@example.test "));
-    Check(registered.Headers.Location?.OriginalString?.StartsWith("/Home/VerifyEmailNotice")==true && !registered.Headers.Contains("Set-Cookie"), "Valid registration waits for email confirmation");
+    Check(registered.Headers.Location?.OriginalString?.StartsWith("/Home/VerifyEmailNotice")==true && !registered.Headers.GetValues("Set-Cookie").Any(c => c.StartsWith("DigitalPharma.Auth=")), "Valid registration waits for email confirmation");
     var aliceRow = await database.Users.SingleAsync();
     Check(aliceRow.Email == "alice@example.test" && aliceRow.Password == "" && passwords.Verify(aliceRow, password) != PasswordVerificationResult.Failed, "Normalized email and protected password saved without plaintext");
     using var unconfirmedLogin=Client();await Post(unconfirmedLogin,"/Home/Login",new(){["email"]="alice@example.test",["password"]=password});
     Check((await unconfirmedLogin.GetAsync("/Home/Account")).StatusCode==HttpStatusCode.Redirect,"Unconfirmed account cannot sign in");
-    var confirmed=await ConfirmLatest(alice);
-    Check(confirmed.Headers.Location?.OriginalString=="/Home/ProfileSetup","One-time email link confirms account and signs in");
+    var wrongCode = await Post(alice, "/Home/VerifyEmailCode", new() { ["code"] = "12345" }, await Token(alice, "/Home/VerifyEmailNotice"));
+    Check(wrongCode.Headers.Location?.OriginalString == "/Home/VerifyEmailNotice", "Malformed code returns to verification");
+    var confirmed=await ConfirmLatest(alice, completeAccount: false);
+    Check(confirmed.Headers.Location?.OriginalString=="/Home/CompleteAccount","One-time email code confirms account and requires completion");
     await database.Entry(aliceRow).ReloadAsync();Check(aliceRow.EmailConfirmed,"Email confirmation state persists");
     var cookies = confirmed.Headers.GetValues("Set-Cookie");
     Check(cookies.Any(c => c.StartsWith("DigitalPharma.Auth=") && c.Contains("httponly", StringComparison.OrdinalIgnoreCase)), "Authentication cookie is HttpOnly");
+    Check((await alice.GetAsync("/Home/Account")).Headers.Location?.OriginalString == "/Home/CompleteAccount", "Incomplete account cannot bypass completion");
+    var noPledge = Completion();
+    noPledge.Remove("acceptsMedicationResponsibility");
+    var completionToken = await Token(alice, "/Home/CompleteAccount");
+    Check((await Post(alice, "/Home/CompleteAccount", noPledge, completionToken)).IsSuccessStatusCode, "Missing pledge redisplays completion");
+    var futureBirth = Completion();
+    futureBirth["dateOfBirth"] = "2099-01-01";
+    await Post(alice, "/Home/CompleteAccount", futureBirth, completionToken);
+    Check((await alice.GetAsync("/Home/Account")).Headers.Location?.OriginalString == "/Home/CompleteAccount", "Incomplete or invalid data leaves the gate in place");
+    Check((await Post(alice, "/Home/CompleteAccount", Completion(), completionToken)).Headers.Location?.OriginalString == "/Health/Index",
+        "Valid profile details unlock the account");
+    Check((await alice.GetAsync("/")).Headers.Location?.OriginalString == "/Health/Index",
+        "Signed-in patients land on Health from the site root");
     Check((await alice.GetAsync("/Home/Account")).IsSuccessStatusCode, "Signed-in account page renders");
     await Post(anonymous, "/Home/SignUp", Signup("Alice@EXAMPLE.test"));
     Check(await database.Users.CountAsync() == 1, "Duplicate email rejected ignoring case");
@@ -296,16 +316,55 @@ try
     await database.SaveChangesAsync();
     var groupedHistory=await alice.GetStringAsync("/Home/History");
     Check(Regex.Matches(groupedHistory,"data-history-group").Count==1 && groupedHistory.Contains("data-kind=\"multi\"") && groupedHistory.Contains("data-evidence-status=\"partial\""),"History groups multi-drug pairs into one evidence-aware check");
+    var savedCheckId = await database.Searches.Where(search => search.CheckGroupId == syntheticGroup).Select(search => search.Id).MaxAsync();
+    var checkPath = "/Home/HistoryResult/" + savedCheckId;
+    Check(groupedHistory.Contains(checkPath), "History card links to its saved check");
+    var savedCheck = await alice.GetStringAsync(checkPath);
+    Check(savedCheck.Contains("Synthetic partial evidence") && savedCheck.Contains("Synthetic complete evidence") &&
+        Regex.Matches(savedCheck, "check-card check-result").Count == 3,
+        "Saved multi-drug check opens every pair with its stored evidence");
+    Check((await bob.GetAsync(checkPath)).StatusCode == HttpStatusCode.NotFound, "Another patient cannot open a saved check");
     database.Searches.RemoveRange(await database.Searches.Where(s=>s.CheckGroupId==syntheticGroup).ToListAsync());await database.SaveChangesAsync();
     Check(healthHtml.Contains("dp-assistant-launcher") && healthHtml.Contains("استخدام معلوماتي الصحية"),"Patient layout exposes the optional global AI assistant");
     var drugInfoView=await File.ReadAllTextAsync(Path.Combine(project,"Views/Home/DrugInfo.cshtml"));
+    var savedInquiry = new DrugInquiry
+    {
+        UserId = aliceRow.Id,
+        DrugName = "Synthetic history medicine",
+        CreatedAt = DateTimeOffset.UtcNow,
+        ResultJson = JsonSerializer.Serialize(new DrugInfoResult
+        {
+            QueryName = "Synthetic history medicine",
+            Purpose = "Saved original result",
+            AiAvailable = true
+        })
+    };
+    database.DrugInquiries.Add(savedInquiry);
+    await database.SaveChangesAsync();
+    Check((await alice.GetStringAsync("/Home/DrugInfo?history=true")).Contains(savedInquiry.DrugName), "Drug inquiry history lists the patient's saved result");
+    var inquiryUrl = "/Home/DrugInfo?inquiryId=" + savedInquiry.Id;
+    Check((await alice.GetStringAsync(inquiryUrl)).Contains("Saved original result"), "Saved drug inquiry reopens its original details");
+    Check((await bob.GetAsync(inquiryUrl)).StatusCode == HttpStatusCode.NotFound, "A different patient cannot open a saved drug inquiry");
+    Check(!(await bob.GetStringAsync("/Home/DrugInfo?history=true")).Contains(savedInquiry.DrugName), "Drug inquiry history is isolated per account");
     Check(Regex.Matches(drugInfoView,"class=\"info-card\"").Count>=6,"Drug information restores the original detailed information cards");
-    Check(!drugInfoView.Contains("data-evidence-status") && !drugInfoView.Contains("data-ai-chat=\"drug\"") && !drugInfoView.Contains("بيانات النشرة المرجعية من openFDA"),"Drug information removes the later source-status blocks and embedded options");
+    Check(!drugInfoView.Contains("data-evidence-status") && drugInfoView.Contains("data-ai-chat=\"drug\"") && !drugInfoView.Contains("بيانات النشرة المرجعية من openFDA"),"Drug information includes the contextual chat");
     var interactionResultView=await File.ReadAllTextAsync(Path.Combine(project,"Views/Home/Result.cshtml"));
     Check(interactionResultView.Contains("@if (isCritical)") && interactionResultView.Contains("critical-overlay") && interactionResultView.Contains("تحذير: خطر شديد"),"Serious interaction result restores the red danger overlay");
     var drugInfoController=await File.ReadAllTextAsync(Path.Combine(project,"Controllers/HomeController.cs"));
     Check(drugInfoController.Contains("name.Length is < 2 or > 100") && drugInfoController.IndexOf("name.Length is < 2 or > 100",StringComparison.Ordinal)<drugInfoController.IndexOf("var aiTask =",StringComparison.Ordinal),"Drug information lookup validates bounded names before external calls");
     Check(drugInfoController.Contains("LoadClinicalContextAsync(userId.Value, user)") && drugInfoController.Contains("Task.WhenAll(aiTask, fdaTask)"),"Drug information combines structured patient context with parallel AI and FDA lookups");
+    if (args.Contains("--verify-azure-speech"))
+    {
+        using var speechRequest = new HttpRequestMessage(HttpMethod.Post, "/Reading/Speak");
+        speechRequest.Headers.Add("X-CSRF-TOKEN", healthToken);
+        speechRequest.Content = new StringContent(
+            "{\"text\":\"هذه عينة. اسم الدواء بانادول. صفر فاصلة خمسة مليغرام. الساعة الثامنة والنصف مساءً.\"}",
+            Encoding.UTF8, "application/json");
+        using var speechResponse = await alice.SendAsync(speechRequest);
+        Check(speechResponse.IsSuccessStatusCode && speechResponse.Content.Headers.ContentType?.MediaType == "audio/mpeg" &&
+            (await speechResponse.Content.ReadAsByteArrayAsync()).Length > 1024,
+            $"The application returns Azure speech audio for synthetic text (HTTP {(int)speechResponse.StatusCode})");
+    }
     var noCsrfChat=await alice.PostAsync("/Home/AssistantChat",new StringContent("{\"question\":\"مرحبا\",\"scope\":\"global\"}",Encoding.UTF8,"application/json"));
     Check(noCsrfChat.StatusCode==HttpStatusCode.BadRequest,"AI assistant requires CSRF protection");
     var chatRequest=new HttpRequestMessage(HttpMethod.Post,"/Home/AssistantChat");
@@ -324,11 +383,26 @@ try
     Check((await Post(alice,"/Health/Save",profile,healthToken)).StatusCode==HttpStatusCode.Redirect,"Structured health profile saves");
     Check(await database.PatientConditions.AnyAsync(c=>c.UserId==aliceRow.Id && c.Code=="severe_renal"),"Condition stored with patient ownership");
     Check((await Post(alice,"/Health/Save",profile,healthToken)).StatusCode==HttpStatusCode.Conflict,"Stale profile cannot overwrite newer data");
+    var invalidCondition = await Post(alice, "/Health/ChangeCondition", new() { ["add"] = "true", ["name"] = " ", ["version"] = Convert.ToBase64String(aliceRow.HealthRowVersion) }, healthToken);
+    var invalidConditionHtml = await invalidCondition.Content.ReadAsStringAsync();
+    Check(invalidCondition.IsSuccessStatusCode && invalidConditionHtml.Contains("id=\"condition-name-error\"") &&
+        invalidConditionHtml.Contains("aria-invalid=\"true\"") && invalidConditionHtml.Contains("open=\"open\""),
+        "Invalid health condition displays its error inside the expanded editor");
+    await database.Entry(aliceRow).ReloadAsync();
+    var typo = await Post(alice, "/Health/ChangeCondition", new()
+    {
+        ["add"] = "true", ["name"] = "الريو", ["version"] = Convert.ToBase64String(aliceRow.HealthRowVersion)
+    }, healthToken);
+    var typoHtml = WebUtility.HtmlDecode(await typo.Content.ReadAsStringAsync());
+    Check(typo.IsSuccessStatusCode && typoHtml.Contains("هل تقصد الربو؟") && typoHtml.Contains("value=\"asthma\""),
+        "Condition typo offers a selectable catalog match");
+    Check(!await database.PatientConditions.AnyAsync(c => c.UserId == aliceRow.Id && c.Code == "asthma"),
+        "Condition suggestion does not save automatically");
     var invalid=await Profile("invented_code");await Post(alice,"/Health/Save",invalid,healthToken);
     Check(!await database.PatientConditions.AnyAsync(c=>c.Code=="invented_code"),"Unknown condition rejected");
-    invalid=await Profile();invalid["Profile.Gender"]="male";invalid["Profile.IsPregnant"]="true";
+    invalid=await Profile();invalid["Profile.Gender"]="female";invalid["Profile.IsPregnant"]="true";
     await Post(alice,"/Health/Save",invalid,healthToken);await database.Entry(aliceRow).ReloadAsync();
-    Check(aliceRow.Gender=="unknown","Inconsistent pregnancy input rejected");
+    Check(aliceRow.Gender == "male" && aliceRow.IsPregnant == null,"Health notes cannot change account demographics");
     var label=new DrugLabel {Id=Guid.NewGuid().ToString(),SetId=Guid.NewGuid().ToString(),Names=new(){Brand=["Synthetic test product"],Substances=["METFORMIN HYDROCHLORIDE"]},Contraindications=["renal impairment"]};
     var linked=new UserMedication {UserId=aliceRow.Id,DrugName="Synthetic A",LabelId=label.Id,LabelJson=JsonSerializer.Serialize(label),LabelRetrievedAt=DateTimeOffset.UtcNow};
     var duplicate=new UserMedication {UserId=aliceRow.Id,DrugName="Synthetic B",LabelId=Guid.NewGuid().ToString(),LabelJson=JsonSerializer.Serialize(label),LabelRetrievedAt=DateTimeOffset.UtcNow};
@@ -336,9 +410,11 @@ try
     Check((await alice.GetAsync("/Health/Index")).IsSuccessStatusCode,"Profile renders linked substances");
     Check((await bob.GetAsync("/Medications/Search?medicationId="+linked.Id)).StatusCode==HttpStatusCode.NotFound,"Cannot inspect another patient's medication link");
     Check((await Post(bob,"/Medications/Add",new(){["medicationId"]=linked.Id.ToString(),["labelId"]=label.Id},bobToken)).StatusCode==HttpStatusCode.NotFound,"Cannot replace another patient's medication link");
-    await Post(alice,"/Health/SaveAllergy",new(){["Allergy.Name"]="test",["Allergy.SubstanceKey"]="METFORMIN HYDROCHLORIDE",["Allergy.Reaction"]="Synthetic reaction"},healthToken);
+    await Post(alice,"/Health/SaveAllergy",new(){["Allergy.Name"]="Synthetic A",["Allergy.SubstanceKey"]="METFORMIN HYDROCHLORIDE",["Allergy.Reaction"]="Synthetic reaction"},healthToken);
+    var ingredientLookup = await Post(alice, "/Health/AllergyIngredients", new() { ["name"] = "Synthetic A" }, healthToken);
+    Check(ingredientLookup.IsSuccessStatusCode && (await ingredientLookup.Content.ReadAsStringAsync()).Contains("METFORMIN HYDROCHLORIDE"), "Allergy lookup returns ingredients for the named product");
     var allergy=await database.PatientAllergies.SingleAsync();
-    Check(allergy.UserId==aliceRow.Id && allergy.Name=="METFORMIN HYDROCHLORIDE","Allergy linked to server-known substance");
+    Check(allergy.UserId==aliceRow.Id && allergy.Name=="Synthetic A" && allergy.SubstanceKey=="METFORMIN HYDROCHLORIDE","Allergy linked to server-known substance");
     Check((await bob.GetAsync("/Health/EditAllergy/"+allergy.Id)).StatusCode==HttpStatusCode.NotFound,"Other patient cannot read allergy");
     Check((await Post(bob,"/Health/DeleteAllergy",new(){["id"]=allergy.Id.ToString(),["version"]=Convert.ToBase64String(allergy.RowVersion)},bobToken)).StatusCode==HttpStatusCode.NotFound,"Other patient cannot delete allergy");
     var review=await alice.GetStringAsync("/Health/Review");
@@ -380,22 +456,20 @@ try
           ["Instructions"]="Synthetic prescription instructions",["Notes"]="Card test",["Status"]="active",["ChangeReason"]="Initial synthetic card"};
     }
     var card=await Card();
+    card.Remove("DoseUnit");
     Check((await alice.PostAsync("/Medications/Edit",new FormUrlEncodedContent(card))).StatusCode==HttpStatusCode.BadRequest,"Medication card requires CSRF");
     Check((await Post(bob,"/Medications/Edit",new(card),bobToken)).StatusCode==HttpStatusCode.NotFound,"Other patient cannot change card");
     card["DrugName"]="FORGED";card["UserId"]="999";
     Check((await Post(alice,"/Medications/Edit",card,cardToken)).StatusCode==HttpStatusCode.Redirect,"Medication card saves valid prescription fields");
     await database.Entry(linked).ReloadAsync();
-    Check(linked.DoseAmount==0.5m && linked.Quantity==12.5m && linked.DailyTimes=="08:00, 20:00" && linked.ExpiryDate==new DateTime(2028,6,30),"Dose, stock, expiry and normalized daily times persist");
+    Check(linked.DoseAmount==0.5m && linked.DoseUnit=="tablet" && linked.Quantity==12.5m && linked.DailyTimes=="08:00, 20:00" && linked.ExpiryDate==new DateTime(2028,6,30),"Dose, stock, expiry and normalized daily times persist");
     Check(linked.UserId==aliceRow.Id && linked.DrugName=="Synthetic A","Card cannot forge owner or medication identity");
     Check((await Post(alice,"/Medications/Edit",card,cardToken)).StatusCode==HttpStatusCode.Conflict,"Stale card cannot overwrite newer fields");
-    foreach(var entry in new[]{("DoseAmount","-1"),("DoseAmount","0.0001"),("DoseUnit","invented"),("Quantity","-1"),("QuantityUnit",""),("DailyTimes","25:00"),("DailyTimes","08:00,08:00"),("Status","invented"),("ChangeReason"," ")}) {
+    foreach(var entry in new[]{("DoseAmount","-1"),("DoseAmount","0.0001"),("DoseUnit","invented"),("Quantity","-1"),("QuantityUnit",""),("DailyTimes","25:00"),("DailyTimes","08:00,08:00"),("DailyTimes","08:00,09:00,10:00,11:00,12:00,13:00,14:00"),("Status","invented")}) {
         var invalidCard=await Card();invalidCard[entry.Item1]=entry.Item2;
         await Post(alice,"/Medications/Edit",invalidCard,cardToken);
         Check(await database.MedicationChanges.CountAsync(c=>c.UserMedicationId==linked.Id)==1,"Rejected invalid card field: "+entry.Item1+"="+entry.Item2);
     }
-    card=await Card();card["ScheduleKind"]="as_needed";card["DailyTimes"]="";card["Instructions"]="";
-    await Post(alice,"/Medications/Edit",card,cardToken);
-    Check(await database.MedicationChanges.CountAsync(c=>c.UserMedicationId==linked.Id)==1,"As-needed use requires recorded instructions");
     card=await Card();card["Status"]="stopped";card["ChangeReason"]="Stopped in synthetic test";card["Quantity"]="0";
     await Post(alice,"/Medications/Edit",card,cardToken);await database.Entry(linked).ReloadAsync();
     Check(linked.IsStopped && linked.Quantity==0 && await database.UserMedications.AnyAsync(m=>m.Id==linked.Id),"Stopping retains medication and accepts zero stock");
@@ -405,9 +479,9 @@ try
     var cardHistory=await database.MedicationChanges.AsNoTracking().Where(c=>c.UserMedicationId==linked.Id).ToListAsync();
     Check(cardHistory.Count==2 && cardHistory.All(c=>c.CreatedAt!=default && c.BeforeJson.Length>0 && c.AfterJson.Length>0),"Card and audit snapshots save together");
     Check((await alice.GetAsync(cardUrl)).IsSuccessStatusCode,"Card history renders after edits");
-    card=await Card();card["Status"]="active";card["ScheduleKind"]="as_needed";card["DailyTimes"]="";card["ChangeReason"]="Resumed in synthetic test";
+    card=await Card();card["Status"]="active";card["ScheduleKind"]="as_needed";card["DailyTimes"]="";card.Remove("ChangeReason");card.Remove("Notes");card.Remove("Instructions");card.Remove("DoseUnit");
     await Post(alice,"/Medications/Edit",card,cardToken);await database.Entry(linked).ReloadAsync();
-    Check(!linked.IsStopped && linked.DailyTimes==null && linked.ScheduleKind=="as_needed","Resuming and switching to as-needed clears fixed times");
+    Check(!linked.IsStopped && linked.DailyTimes==null && linked.ScheduleKind=="as_needed" && linked.DoseUnit=="tablet" && linked.Notes==null && linked.Instructions==null,"As-needed card saves without optional fields and retains its dose unit");
     Check((await alice.GetStringAsync("/Health/Review")).Contains("data-finding=\"duplicate\""),"Resumed medication returns to current review");
     Check((await anonymous.GetAsync("/Doses/Index")).StatusCode==HttpStatusCode.Redirect,"Dose schedule requires authentication");
     linked.ScheduleKind="daily";linked.DailyTimes="00:00, 23:59";linked.DoseAmount=0.5m;linked.DoseUnit="tablet";
@@ -466,10 +540,44 @@ try
     database.UserMedications.Add(alertMedication);await database.SaveChangesAsync();
     var medicationDashboard=await alice.GetStringAsync("/Home/MyMedications");
     Check(medicationDashboard.Contains("المخزون منخفض") && medicationDashboard.Contains("منتهي الصلاحية") && medicationDashboard.Contains("الالتزام المسجل خلال 7 أيام"),"Medication dashboard shows stock, expiry and adherence summaries");
-    Check(medicationDashboard.Contains("med-search") && medicationDashboard.Contains("med-filter") && medicationDashboard.Contains("med-sort") && medicationDashboard.Contains("تنظيم القائمة"),"Medication list exposes simple client-side search, filters and sorting");
+    Check(medicationDashboard.Contains("med-search") && medicationDashboard.Contains("med-filter") && medicationDashboard.Contains("med-sort") && !medicationDashboard.Contains("تنظيم القائمة") && medicationDashboard.Contains("12:00 AM"),"Medication list exposes simple client-side search, filters and sorting");
     var notificationCenter=await alice.GetStringAsync("/Notifications/Index");
     Check(notificationCenter.Contains("data-system-notification=\"stock\"") && notificationCenter.Contains("data-system-notification=\"expiry\"") && notificationCenter.Contains("data-system-notification=\"dose\""),"Notification center combines stock, expiry and due-dose alerts");
+    Check(medicationDashboard.Contains(label.SourceUrl) && medicationDashboard.Contains("فتح نشرة الدواء"), "Saved medication links to its original label");
     Check(medicationDashboard.Contains("notification-count"),"Navigation bell counts current medication alerts");
+    var reminder = new Dictionary<string,string>{["medicationId"]=alertMedication.Id.ToString(),["day"]=doseDay,
+        ["time"]="00:00",["version"]=Convert.ToBase64String(alertMedication.RowVersion)};
+    var snoozed = await Post(alice,"/Notifications/SnoozeDose",reminder,healthToken);
+    Check(snoozed.Headers.Location?.OriginalString=="/Notifications/Index" &&
+        !(await alice.GetStringAsync("/Notifications/Index")).Contains("value=\""+alertMedication.Id+"\""+" />") &&
+        !await database.DoseRecords.AnyAsync(d=>d.MedicationId==alertMedication.Id),
+        "Snoozing hides the reminder without recording a dose");
+    reminder["status"]="taken";reminder["fromNotifications"]="true";
+    var recordedReminder = await Post(alice,"/Doses/Record",reminder,healthToken);
+    await database.Entry(alertMedication).ReloadAsync();
+    Check(recordedReminder.Headers.Location?.OriginalString=="/Notifications/Index" && alertMedication.Quantity==0 &&
+        await database.DoseRecords.AnyAsync(d=>d.MedicationId==alertMedication.Id && d.Status=="taken"),
+        "Recording from notifications saves the dose and returns to notifications");
+    var previewMedication = new UserMedication { UserId=aliceRow.Id, DrugName="Preview medicine",
+        DoseAmount=1, DoseUnit="tablet", ScheduleKind="daily", DailyTimes="00:00", Quantity=70, QuantityUnit="tablet" };
+    database.UserMedications.Add(previewMedication);
+    await database.SaveChangesAsync();
+    var notificationPreview = await alice.GetStringAsync("/Notifications/Preview");
+    Check(notificationPreview.Contains("notification-preview-actions") && notificationPreview.Contains("Preview medicine"),
+        "Notification preview renders actions for a due dose");
+    var previewDose = new Dictionary<string,string> { ["medicationId"]=previewMedication.Id.ToString(),
+        ["day"]=doseDay, ["time"]="00:00", ["version"]=Convert.ToBase64String(previewMedication.RowVersion),
+        ["fromPreview"]="true" };
+    var previewSnooze = await Post(alice,"/Notifications/SnoozeDose",previewDose,healthToken);
+    Check(previewSnooze.StatusCode == HttpStatusCode.NoContent, "Preview snoozes a dose without redirecting");
+    Check(!(await alice.GetStringAsync("/Notifications/Preview")).Contains($"name=\"medicationId\" value=\"{previewMedication.Id}\""),
+        "Preview hides the dose after snoozing");
+    previewDose["status"]="taken";
+    Check((await Post(alice,"/Doses/Record",previewDose,healthToken)).StatusCode == HttpStatusCode.NoContent &&
+        await database.DoseRecords.AnyAsync(d=>d.MedicationId==previewMedication.Id && d.Status=="taken"),
+        "Preview records a dose without redirecting");
+    await database.Entry(previewMedication).ReloadAsync();
+    database.UserMedications.Remove(previewMedication);
     database.UserMedications.Remove(alertMedication);await database.SaveChangesAsync();
     database.UserMedications.Remove(historyMedication);await database.SaveChangesAsync();
     Check(await database.DoseRecords.AnyAsync(d=>d.MedicationId==historyMedication.Id),"Deleting medication retains dose history");
@@ -501,6 +609,10 @@ try
     server.ErrorDataReceived += (_, e) => { if (e.Data != null) lock(logs) logs.AppendLine(e.Data); };
     server.Start(); server.BeginOutputReadLine(); server.BeginErrorReadLine();
     for (int i=0;i<80;i++) { try { if ((await anonymous.GetAsync("/Home/Auth")).IsSuccessStatusCode) break; } catch(HttpRequestException){} await Task.Delay(250); }
+    bad = Signup("mismatch@example.test"); bad["confirmPassword"] = password + "!";
+    await Post(anonymous, "/Home/SignUp", bad);
+    Check(!await database.Users.AnyAsync(u => u.Email == "mismatch@example.test"), "Signup rejects mismatched passwords");
+
     using var old = Client();
     await Post(old, "/Home/Login", new() { ["email"]=legacy.Email, ["password"]=password });
     await database.Entry(legacy).ReloadAsync();
@@ -567,11 +679,18 @@ try
     Check((await anonymous.GetAsync("/Care/Index")).StatusCode==HttpStatusCode.Redirect,"Care links require authentication");
     Check((await alice.GetAsync("/Care/Patients")).StatusCode==HttpStatusCode.Forbidden,"Patient cannot open doctor patient list");
     var careToken=await Token(alice,"/Care/Index");
+    var careHome = await alice.GetStringAsync("/Care/Index");
+    Check(careHome.Contains("لا يوجد طبيب مرتبط.") && !careHome.Contains("ابحث باسم الطبيب أو التخصص"),
+        "Care home shows the relationship state before opening doctor search");
+    var doctorSearch = await alice.GetStringAsync("/Care/Index?choose=true");
+    Check(doctorSearch.Contains("ابحث باسم الطبيب أو التخصص") && doctorSearch.Contains(doctor.FullName) &&
+        doctorSearch.Contains("نطاق الموافقة"), "Doctor chooser exposes search, doctor and consent details");
     Check((await alice.PostAsync("/Care/SendRequest",new FormUrlEncodedContent(new Dictionary<string,string>{["doctorId"]=doctor.Id.ToString(),["consent"]="true"}))).StatusCode==HttpStatusCode.BadRequest,"Care request requires CSRF");
     Check((await Post(alice,"/Care/SendRequest",new(){["doctorId"]=doctor.Id.ToString()},careToken)).StatusCode==HttpStatusCode.BadRequest,"Explicit patient consent required");
     Check((await Post(alice,"/Care/SendRequest",new(){["doctorId"]=doctor.Id.ToString(),["consent"]="true",["PatientId"]="999",["Status"]="active"},careToken)).StatusCode==HttpStatusCode.Redirect,"Consenting patient sends request");
     var care=await database.CareLinks.SingleAsync();
     Check(care.PatientId==aliceRow.Id && care.Status=="pending" && care.ConsentedAt!=default,"Server fixes patient identity and pending status");
+    Check(WebUtility.HtmlDecode(await alice.GetStringAsync("/Care/Index")).Contains("بانتظار قبول الطبيب"), "Care home identifies a pending request");
     Check((await Post(alice,"/Care/SendRequest",new(){["doctorId"]=doctor.Id.ToString(),["consent"]="true"},careToken)).StatusCode==HttpStatusCode.Conflict,"Duplicate pending care request blocked");
     Check((await bob.GetAsync("/Care/Patient/"+care.Id)).StatusCode==HttpStatusCode.NotFound,"Pending doctor cannot read patient health");
     var patientsHtml=await bob.GetStringAsync("/Care/Patients");
@@ -581,6 +700,7 @@ try
     Check((await Post(alice,"/Care/Decide",await CareDecision("active"),careToken)).StatusCode==HttpStatusCode.Forbidden,"Patient cannot forge doctor acceptance");
     var oldDecision=await CareDecision("active");
     Check((await Post(bob,"/Care/Decide",new(oldDecision),doctorCareToken)).StatusCode==HttpStatusCode.Redirect,"Approved doctor accepts consented request");
+    Check(WebUtility.HtmlDecode(await alice.GetStringAsync("/Care/Index")).Contains("إدارة الربط"), "Care home exposes management for an active relationship");
     Check((await Post(bob,"/Care/Decide",oldDecision,doctorCareToken)).StatusCode==HttpStatusCode.Conflict,"Old acceptance cannot replay");
     var patientView=await bob.GetAsync("/Care/Patient/"+care.Id);
     var patientHtml=await patientView.Content.ReadAsStringAsync();
@@ -657,6 +777,8 @@ try
     Check((await bob.GetAsync("/Notifications/Details/"+notice.Id)).StatusCode==HttpStatusCode.Forbidden,"Doctor cannot open patient notification endpoint");
     Check((await alice.GetStringAsync("/Notifications/Details/"+notice.Id)).Contains("Synthetic treatment adjustment"),"Patient reads before-and-after treatment notification");
     var notificationsHtml=await alice.GetStringAsync("/Notifications/Index");
+    Check(notificationsHtml.Contains("id=\"notification-preview\"") && (notificationsHtml.Contains("href=\"/Notifications\"") || notificationsHtml.Contains("href=\"/Notifications/Index\"")),
+        "Notification bell exposes a preview and a path to all notifications");
     Check(notificationsHtml.Contains("notification-count") && notificationsHtml.Contains("notification-bell"),"Unread notification count appears on the bell");
     Check(notificationsHtml.Contains("doctor-toast") && notificationsHtml.Contains("لديك تعديل جديد من الطبيب"),"Latest doctor change appears as a patient toast");
     await Post(alice,"/Notifications/Read",new(){["id"]=notice.Id.ToString()},careToken);await database.Entry(notice).ReloadAsync();
@@ -709,6 +831,53 @@ try
     var reportHtml=await reportResponse.Content.ReadAsStringAsync();
     Check(reportResponse.IsSuccessStatusCode && reportHtml.Contains("تاريخ الإعداد") && reportHtml.Contains("طباعة أو حفظ PDF"),"Visit report shows generation date and print-to-PDF action");
     Check(reportHtml.Contains("Synthetic visit question") && reportHtml.Contains("الأدوية الحالية"),"Visit report contains only selected patient information and visit note");
+    var profileOnlyReport = await Post(alice, "/Reports/Preview", new() { ["IncludeProfile"] = "true" }, reportToken);
+    var profileOnlyHtml = await profileOnlyReport.Content.ReadAsStringAsync();
+    Check(profileOnlyReport.IsSuccessStatusCode && profileOnlyHtml.Contains("البيانات الأساسية") &&
+        !profileOnlyHtml.Contains("آخر فحوص التداخلات") && !profileOnlyHtml.Contains("لا توجد فحوص محفوظة") &&
+        !profileOnlyHtml.Contains("الحساسيات المسجلة") && !profileOnlyHtml.Contains("dp-assistant-launcher"),
+        "Report omits unchecked sections and the assistant");
+    await database.Entry(care).ReloadAsync();
+    care.Status = "active";
+    await database.SaveChangesAsync();
+    var sendPreview = await Post(alice, "/Reports/Preview",
+        new() { ["IncludeConditions"] = "true", ["VisitNote"] = "Frozen synthetic note" }, reportToken);
+    var sendHtml = WebUtility.HtmlDecode(await sendPreview.Content.ReadAsStringAsync());
+    var previewToken = Regex.Match(sendHtml, @"name=""previewToken"" value=""([^""]+)""").Groups[1].Value;
+    Check(previewToken.Length > 0 && sendHtml.Contains("إرسال للطبيب"), "Patient can send to a linked doctor");
+    var sendValues = new Dictionary<string,string> { ["linkId"] = "0", ["previewToken"] = previewToken };
+    await Post(alice, "/Reports/Send", sendValues, reportToken);
+    Check(!await database.SharedVisitReports.AnyAsync(), "Invalid recipient cannot receive the report");
+    sendValues["linkId"] = care.Id.ToString();
+    var sentReport = await Post(alice, "/Reports/Send", sendValues, reportToken);
+    Check(sentReport.IsSuccessStatusCode && WebUtility.HtmlDecode(await sentReport.Content.ReadAsStringAsync()).Contains("تم إرسال التقرير"), "Patient sees report sent confirmation");
+    await Post(alice, "/Reports/Send", sendValues, reportToken);
+    var delivered = await database.SharedVisitReports.SingleAsync();
+    Check(delivered.ReadAt == null && (await bob.GetStringAsync("/Reports/Inbox")).Contains("فتح التقرير"),
+        "Doctor sees a new report notification and repeated sends do not duplicate it");
+    Check((await alice.GetAsync($"/Reports/Received/{delivered.Id}")).StatusCode == HttpStatusCode.Forbidden,
+        "Patient cannot use the doctor report endpoint");
+    var inboxToken = await Token(bob, "/Reports/Inbox");
+    await Post(bob, $"/Reports/Read/{delivered.Id}", new(), inboxToken);
+    var receivedHtml = await bob.GetStringAsync($"/Reports/Received/{delivered.Id}");
+    await database.Entry(delivered).ReloadAsync();
+    Check(delivered.ReadAt.HasValue && receivedHtml.Contains("Frozen synthetic note") &&
+        !receivedHtml.Contains("البيانات الأساسية") && !receivedHtml.Contains("إرسال للطبيب"),
+        "Doctor opens the snapshot without unchecked sections");
+    var reportDownload = await bob.GetAsync($"/Reports/Download/{delivered.Id}");
+    var reportPdf = await reportDownload.Content.ReadAsByteArrayAsync();
+    Check(reportDownload.IsSuccessStatusCode && reportDownload.Content.Headers.ContentType?.MediaType == "application/pdf" &&
+        reportDownload.Content.Headers.ContentDisposition?.DispositionType == "attachment" &&
+        reportPdf.AsSpan().StartsWith("%PDF-"u8), "Doctor downloads the received report as a PDF file");
+    Check((await alice.GetAsync($"/Reports/Download/{delivered.Id}")).StatusCode == HttpStatusCode.Forbidden,
+        "Patients cannot download through the doctor endpoint");
+    await database.Entry(care).ReloadAsync();
+    care.Status = "revoked";
+    await database.SaveChangesAsync();
+    Check((await bob.GetAsync($"/Reports/Received/{delivered.Id}")).StatusCode == HttpStatusCode.NotFound,
+        "Revoked care link stops report access");
+    Check((await bob.GetAsync($"/Reports/Download/{delivered.Id}")).StatusCode == HttpStatusCode.NotFound,
+        "Revoked care link also blocks PDF download");
     var sharedSearch=new Search {UserId=aliceRow.Id,Drug1Name="Synthetic Share A",Drug2Name="Synthetic Share B",Severity="moderate",ResultMessage="Synthetic shared result",CheckGroupId=Guid.NewGuid(),CheckKind="pair",EvidenceStatus="complete",EvaluatedAt=DateTimeOffset.UtcNow};
     database.Searches.Add(sharedSearch);await database.SaveChangesAsync();
     Check((await alice.GetAsync("/Home/ManageShare/"+sharedSearch.Id)).IsSuccessStatusCode,"Patient can manage own result sharing");
@@ -770,6 +939,35 @@ try
     Check((await recoveryClient.GetStringAsync(resetPath)).Contains("الرابط غير صالح"),"Password reset link cannot be reused");
     var storedReset=await database.PasswordResetTokens.SingleAsync(t=>t.User.Email=="recover@example.test");
     Check(storedReset.TokenHash.Length==32 && storedReset.UsedAt!=null,"Only a used SHA-256 token fingerprint is retained");
+    const string settingsPath = "/Home/Settings";
+    var settings = await recovered.GetStringAsync(settingsPath);
+    Check(settings.Contains("site-font-size") && settings.Contains("UpdateProfile"), "Settings exposes font sizing and profile editing");
+    var settingsToken = await Token(recovered, settingsPath);
+    var changedPassword = await Post(recovered, "/Home/ChangeAccountPassword", new()
+    {
+        ["currentPassword"] = "New-test!Password84", ["password"] = "Settings-test!Password85",
+        ["confirmPassword"] = "Settings-test!Password85"
+    }, settingsToken);
+    await database.Entry(storedReset).Reference(t => t.User).LoadAsync();
+    await database.Entry(storedReset.User).ReloadAsync();
+    Check(changedPassword.Headers.Location?.OriginalString == settingsPath &&
+        passwords.Verify(storedReset.User, "Settings-test!Password85") != PasswordVerificationResult.Failed,
+        "Settings changes password and keeps the current session");
+    await Post(recovered, "/Home/RequestEmailChange", new()
+    {
+        ["email"] = "settings-updated@example.test", ["currentPassword"] = "Settings-test!Password85"
+    }, await Token(recovered, settingsPath));
+    var changeMail = Directory.GetFiles(mailPickup).Select(file => DecodeMail(File.ReadAllText(file)))
+        .Select(mail => Regex.Match(mail, @"ConfirmEmailChange\?token=([A-Za-z0-9_-]+)")).FirstOrDefault(match => match.Success);
+    Check(changeMail != null && await database.Users.AnyAsync(u => u.Id == storedReset.UserId && u.Email == "recover@example.test"),
+        "Email change sends confirmation and keeps the old address until confirmed");
+    var changeToken = changeMail!.Groups[1].Value;
+    var changePath = "/Home/ConfirmEmailChange?token=" + changeToken;
+    var appliedChange = await Post(recovered, "/Home/ConfirmEmailChange", new() { ["token"] = changeToken },
+        await Token(recovered, changePath));
+    Check(appliedChange.Headers.Location?.OriginalString == settingsPath &&
+        await database.Users.AnyAsync(u => u.Id == storedReset.UserId && u.Email == "settings-updated@example.test" && u.EmailConfirmed),
+        "Confirming the email change updates the verified address");
     var rateToken = await Token(anonymous);
     HttpStatusCode last = 0;
     for (int i=0;i<11;i++) last = (await Post(anonymous,"/Home/Login",new(){["email"]="nobody@example.test",["password"]="wrong"},rateToken)).StatusCode;

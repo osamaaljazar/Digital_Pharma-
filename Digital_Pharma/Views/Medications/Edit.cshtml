@@ -1,33 +1,101 @@
 @model MedicationCardInput
-@{ViewData["Title"]="بطاقة الدواء";}
+@{ViewData["Title"]="بطاقة الدواء"; var today = Digital_Pharma.Services.DoseSchedule.Now.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);}
 <link rel="stylesheet" href="~/css/doctor-workflow.css" />
+<style>
+ .workflow .medication-back:is(:hover, :focus-visible) { color:#082322; background:#fff; }
+ .med-number-stepper { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.4rem; direction:ltr; }
+ .med-number-stepper input { text-align:center; appearance:textfield; }
+ .med-number-stepper input::-webkit-inner-spin-button,
+ .med-number-stepper input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+ .med-number-stepper button {
+  min-inline-size:44px; border:1px solid #526982; border-radius:10px;
+  color:var(--dp-link); background:#203449; font-size:1.25rem;
+ }
+ .med-number-stepper button:hover { color:#e0fff9; background:#285054; }
+ .med-number-stepper button:focus-visible { outline:2px solid var(--dp-accent-hover); outline-offset:2px; }
+ #daily-time-picker { grid-column:1 / -1; margin-block-end:.75rem; }
+ .schedule-feedback:not(:empty) { margin-block:.65rem; color:#ffd4aa; }
+ .med-optional-field { margin-block:.75rem; border:1px solid var(--dp-panel-border); border-radius:12px; padding:.7rem .9rem; }
+ .med-optional-field summary { cursor:pointer; font-weight:700; }
+ .med-optional-field summary span { color:#b4c0d3; font-weight:400; }
+ .med-optional-field[open] summary { margin-block-end:.6rem; }
+ .workflow .medication-editor { max-inline-size: 54rem; margin-inline:auto; }
+ .medication-editor label small { color:var(--dp-link); font-weight:400; }
+ .medication-editor .grid { gap:.85rem 1rem; }
+ .medication-editor .grid :is(input,select) { min-block-size:44px; padding-block:.55rem; }
+ .medication-editor .med-number-stepper { max-inline-size: 17rem; }
+ .medication-editor .med-optional-grid {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; gap:.6rem; margin-block:1rem;
+ }
+ .medication-editor .med-optional-field { margin:0; font-size:.87rem; }
+ .medication-editor .med-optional-field summary { min-block-size:2.6rem; align-content:center; }
+ .medication-editor .med-optional-field span { white-space:nowrap; }
+ @@media (max-width: 680px) {
+  .medication-editor .med-optional-grid { grid-template-columns:1fr; }
+ }
+</style>
 <main class="workflow">
  <h1>بطاقة الدواء</h1><h2>@Model.DrugName</h2>
  <p class="muted">سجّل البيانات كما وردت في وصفتك أو على العبوة. هذه الصفحة تحفظ تعليماتك ولا تحدد جرعة علاجية.</p>
- <form asp-action="Edit" method="post" class="panel">
+ <form asp-action="Edit" method="post" class="panel medication-editor">
   <div asp-validation-summary="All" role="alert"></div>
   <input asp-for="Id" type="hidden" /><input asp-for="Version" type="hidden" />
-  <h2>الجرعة والمواعيد</h2>
-  <div class="grid">
-   <div><label asp-for="DoseAmount">مقدار الجرعة الواحدة</label><input asp-for="DoseAmount" type="number" min="0.001" max="999999.999" step="0.001" placeholder="حسب الوصفة" /></div>
-   <div><label asp-for="DoseUnit">وحدة الجرعة</label><select asp-for="DoseUnit"><option value="">غير محددة</option>@foreach(var unit in MedicationCardInput.Units){<option value="@unit.Key">@unit.Value</option>}</select></div>
-   <div><label asp-for="ScheduleKind">نوع المواعيد</label><select asp-for="ScheduleKind"><option value="unspecified">لم أحدد المواعيد</option><option value="daily">مواعيد يومية ثابتة</option><option value="as_needed">عند الحاجة حسب الوصفة</option></select></div>
-   <div><label asp-for="DailyTimes">المواعيد اليومية — بنظام 24 ساعة</label><input asp-for="DailyTimes" dir="ltr" maxlength="200" placeholder="08:00, 20:00" /><small>افصل المواعيد بفاصلة. اتركها فارغة عند اختيار نوع آخر.</small></div>
-  </div>
-  <p class="muted">المواعيد هنا حسب توقيت عمّان المستخدم في جدول أدوية اليوم. لا توجد تذكيرات تلقائية في هذه المرحلة. للوصفات ذات الأيام أو الجرعات المتغيرة، اترك المواعيد غير محددة واكتب التعليمات كاملة.</p>
+  <input type="hidden" id="selected-dose-unit" name="DoseUnit" />
   <h2>الكمية والصلاحية</h2>
-  <div class="grid">
-   <div><label asp-for="Quantity">الكمية المتبقية</label><input asp-for="Quantity" type="number" min="0" max="999999.999" step="0.001" /><small>الصفر يعني نفاد الكمية؛ الفراغ يعني أنها غير مسجلة.</small></div>
-   <div><label asp-for="QuantityUnit">وحدة الكمية</label><select asp-for="QuantityUnit"><option value="">غير محددة</option>@foreach(var unit in MedicationCardInput.Units){<option value="@unit.Key">@unit.Value</option>}</select></div>
-   <div><label asp-for="ExpiryDate">تاريخ الصلاحية كما حددته من العبوة</label><input asp-for="ExpiryDate" type="date" /><small>اتركه فارغاً إذا لم تتأكد من التاريخ.</small></div>
+  <div class="grid mb-4">
+   <div><label asp-for="QuantityUnit">نوع الدواء</label><select asp-for="QuantityUnit" data-dose-unit="@Model.DoseUnit"><option value="">غير محددة</option>@foreach(var unit in MedicationCardInput.Units){<option value="@unit.Key">@unit.Value</option>}</select></div>
+   <div><label asp-for="Quantity">كمية الدواء <small id="quantity-unit-label"></small></label>
+    <div class="med-number-stepper">
+     <button type="button" data-number-step="-1" aria-label="إنقاص كمية الدواء">−</button>
+     <input asp-for="Quantity" type="number" min="0" max="999999.999" step="0.001" />
+     <button type="button" data-number-step="1" aria-label="زيادة كمية الدواء">+</button>
+    </div>
+   </div>
+   <div>
+    <label asp-for="ExpiryDate">تاريخ الانتهاء على العبوة</label>
+    <input asp-for="ExpiryDate" type="date" data-today="@today" aria-describedby="expiry-warning" />
+    <p id="expiry-warning" class="text-danger fw-bold mt-2" role="status" hidden>الدواء منتهي الصلاحية.</p>
+   </div>
    <div><label asp-for="Status">حالة الدواء في سجلك</label><select asp-for="Status"><option value="active">مستمر</option><option value="stopped">متوقف — محفوظ في الأرشيف</option></select></div>
   </div>
-  <label asp-for="Instructions">تعليمات الاستخدام من الوصفة</label><textarea asp-for="Instructions" maxlength="1000" rows="3"></textarea>
-  <label asp-for="Notes">ملاحظات إضافية</label><textarea asp-for="Notes" maxlength="1000" rows="2"></textarea>
-  <label asp-for="ChangeReason">سبب الحفظ أو التغيير</label><input asp-for="ChangeReason" required maxlength="500" placeholder="مثلاً: تسجيل بيانات الوصفة لأول مرة" />
-  <p class="muted">تغيير الحالة يسجّل ما تفعله فعلياً، ولا يُعد توصية بإيقاف الدواء أو استئنافه. يُخصم المخزون عند تسجيل تناول الجرعة فقط إذا تطابقت وحدة الجرعة مع وحدة الكمية.</p>
+  <p id="unit-change-feedback" class="schedule-feedback" role="status" hidden></p>
+  <h2>الجرعة والمواعيد</h2>
+  <div class="grid">
+   <div><label asp-for="DoseAmount">مقدار الجرعة الواحدة <small id="dose-unit-label"></small></label>
+    <div class="med-number-stepper">
+     <button type="button" data-number-step="-1" aria-label="إنقاص مقدار الجرعة">−</button>
+     <input asp-for="DoseAmount" type="number" min="0.001" max="999999.999" step="0.001" placeholder="حسب الوصفة" />
+     <button type="button" data-number-step="1" aria-label="زيادة مقدار الجرعة">+</button>
+    </div>
+   </div>
+   <div><label asp-for="ScheduleKind">نوع المواعيد</label><select asp-for="ScheduleKind"><option value="unspecified">لم أحدد المواعيد</option><option value="daily">مواعيد يومية ثابتة</option><option value="as_needed">عند الحاجة حسب الوصفة</option></select></div>
+   <div id="daily-time-picker" hidden>
+    <p class="fw-bold mb-2">المواعيد اليومية بتوقيت عمّان</p>
+    <div id="daily-time-rows"></div>
+    <p id="daily-time-feedback" class="schedule-feedback mb-0" role="status"></p>
+    <button type="button" id="add-daily-time" class="btn btn-outline-light mt-2">+ إضافة موعد</button>
+   </div>
+   <div id="daily-time-fallback"><label asp-for="DailyTimes">المواعيد اليومية</label><input asp-for="DailyTimes" dir="ltr" maxlength="200" placeholder="08:00, 20:00" /></div>
+  </div>
+  <div class="med-optional-grid">
+  <details class="med-optional-field" name="medication-option">
+   <summary>تعليمات الاستخدام من الوصفة <span>(اختياري)</span></summary>
+   <label class="visually-hidden" asp-for="Instructions">تعليمات الاستخدام من الوصفة</label>
+   <textarea asp-for="Instructions" maxlength="1000" rows="3"></textarea>
+  </details>
+  <details class="med-optional-field" name="medication-option">
+   <summary>ملاحظات إضافية <span>(اختياري)</span></summary>
+   <label class="visually-hidden" asp-for="Notes">ملاحظات إضافية</label>
+   <textarea asp-for="Notes" maxlength="1000" rows="2"></textarea>
+  </details>
+  <details class="med-optional-field" name="medication-option">
+   <summary>سبب الحفظ أو التغيير <span>(اختياري)</span></summary>
+   <label class="visually-hidden" asp-for="ChangeReason">سبب الحفظ أو التغيير</label>
+   <input asp-for="ChangeReason" maxlength="500" placeholder="مثلاً: تسجيل بيانات الوصفة لأول مرة" />
+  </details>
+  </div>
   <button class="action" type="submit">حفظ بطاقة الدواء</button>
-  <a asp-controller="Home" asp-action="MyMedications">العودة إلى أدويتي</a>
+  <a class="medication-back btn btn-outline-light d-inline-flex align-items-center gap-2 px-3 py-2" asp-controller="Home" asp-action="MyMedications"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة إلى أدويتي</a>
  </form>
  <section class="panel"><h2>آخر التغييرات على البطاقة</h2>
  @if(Model.History.Count==0){<p>لم تُسجّل تعديلات على البطاقة بعد.</p>}
@@ -35,3 +103,187 @@
  <p class="muted">يعرض آخر 20 عملية حفظ. حذف الدواء نهائياً يحذف سجل بطاقته؛ استخدم حالة «متوقف» للاحتفاظ به.</p>
  </section>
 </main>
+
+@section Scripts {
+ <script>
+ (() => {
+    const expiry = document.getElementById('ExpiryDate');
+    const warning = document.getElementById('expiry-warning');
+    const schedule = document.getElementById('ScheduleKind');
+    const dailyTimes = document.getElementById('DailyTimes');
+    const picker = document.getElementById('daily-time-picker');
+    const rows = document.getElementById('daily-time-rows');
+    const add = document.getElementById('add-daily-time');
+    const form = schedule.form;
+    const feedback = document.getElementById('daily-time-feedback');
+    const unitSelect = document.getElementById('QuantityUnit');
+    const quantity = document.getElementById('Quantity');
+    const doseAmount = document.getElementById('DoseAmount');
+    const submittedDoseUnit = document.getElementById('selected-dose-unit');
+    const unitFeedback = document.getElementById('unit-change-feedback');
+    const unitSteps = {
+        tablet: 1, capsule: 1, drop: 1, puff: 1, unit: 1, sachet: 1, patch: 1,
+        ml: 0.5, mg: 1, g: 0.1
+    };
+    let previousUnit = unitSelect.value;
+    let savedDoseUnit = unitSelect.dataset.doseUnit;
+
+    function updateUnitLabels() {
+        const unitName = value => Array.from(unitSelect.options).find(option => option.value === value)?.text ?? '';
+        document.getElementById('quantity-unit-label').textContent = unitSelect.value ? '(' + unitName(unitSelect.value) + ')' : '';
+        const doseUnit = savedDoseUnit || unitSelect.value;
+        document.getElementById('dose-unit-label').textContent = doseUnit ? '(' + unitName(doseUnit) + ')' : '';
+    }
+
+    unitSelect.addEventListener('change', () => {
+        const clearQuantity = Boolean(previousUnit && quantity.value && previousUnit !== unitSelect.value);
+        const clearDose = Boolean(doseAmount.value && (savedDoseUnit || previousUnit) &&
+            (savedDoseUnit || previousUnit) !== unitSelect.value);
+        if (clearQuantity) quantity.value = '';
+        if (clearDose) {
+            doseAmount.value = '';
+            submittedDoseUnit.value = '';
+        }
+        savedDoseUnit = doseAmount.value ? savedDoseUnit : '';
+        previousUnit = unitSelect.value;
+        unitFeedback.hidden = !clearQuantity && !clearDose;
+        unitFeedback.textContent = 'أعد إدخال القيم التي أُفرغت حسب الوحدة الجديدة.';
+        updateUnitLabels();
+    });
+
+    function changeNumber(input, direction) {
+        const unit = unitSelect.value || (input === doseAmount ? savedDoseUnit : '');
+        if (!unit) {
+            unitFeedback.textContent = 'اختر نوع الدواء أولًا.';
+            unitFeedback.hidden = false;
+            unitSelect.focus();
+            return;
+        }
+        if (input.validity.badInput) {
+            input.reportValidity();
+            return;
+        }
+        if (input === doseAmount && savedDoseUnit && savedDoseUnit !== unit) {
+            input.value = '';
+            savedDoseUnit = '';
+            updateUnitLabels();
+            unitFeedback.textContent = 'أدخل مقدار الجرعة الموصوفة حسب الوحدة المختارة.';
+            unitFeedback.hidden = false;
+            input.focus();
+            return;
+        }
+
+        const increment = unitSteps[unit];
+        const current = input.valueAsNumber;
+        if (Number.isNaN(current) && direction < 0) return;
+        const next = Number((Number.isNaN(current) ? increment : current + direction * increment).toFixed(3));
+        const min = Number(input.min);
+        if (next > Number(input.max) || (min > 0 && next < min)) return;
+        input.value = String(Math.max(min, next));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    form.querySelectorAll('[data-number-step]').forEach(button => {
+        button.addEventListener('click', () =>
+            changeNumber(button.parentElement.querySelector('input'), Number(button.dataset.numberStep)));
+    });
+    [quantity, doseAmount].forEach(input => {
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            changeNumber(input, event.key === 'ArrowUp' ? 1 : -1);
+        });
+    });
+    doseAmount.addEventListener('input', () => {
+        submittedDoseUnit.value = doseAmount.value ? unitSelect.value : '';
+        if (unitSelect.value && savedDoseUnit !== unitSelect.value) {
+            savedDoseUnit = unitSelect.value;
+            updateUnitLabels();
+        }
+    });
+    updateUnitLabels();
+    const twoDigits = number => String(number).padStart(2, '0');
+
+    function showExpiryWarning() {
+        const expired = expiry.value !== '' && expiry.value < expiry.dataset.today;
+        warning.hidden = !expired;
+        expiry.classList.toggle('border-danger', expired);
+    }
+
+    function makeSelect(label, options, selected) {
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', label);
+        select.required = true;
+        select.add(new Option(label, ''));
+        options.forEach(([text, value]) => select.add(new Option(text, value)));
+        select.value = selected;
+        return select;
+    }
+
+    function clearScheduleFeedback() {
+        feedback.textContent = '';
+    }
+
+    function addTime(value = '') {
+        const [hourText, minuteText] = value.split(':');
+        const hour = Number(hourText);
+        const row = document.createElement('div');
+        row.className = 'd-flex flex-wrap gap-2 align-items-center mb-2';
+        const hourSelect = makeSelect('الساعة', Array.from({ length: 12 }, (_, index) => [index + 1, index + 1]),
+            value ? String(hour % 12 || 12) : '');
+        const minuteSelect = makeSelect('الدقيقة', Array.from({ length: 60 }, (_, index) => [twoDigits(index), twoDigits(index)]),
+            minuteText || '');
+        const periodSelect = makeSelect('الفترة', [['صباحًا', 'am'], ['مساءً', 'pm']], value ? (hour >= 12 ? 'pm' : 'am') : '');
+        [hourSelect, minuteSelect, periodSelect].forEach(select => select.classList.add('flex-fill', 'w-auto'));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-outline-light';
+        remove.textContent = 'إزالة';
+        remove.addEventListener('click', () => {
+            row.remove();
+            if (!rows.children.length) addTime();
+            clearScheduleFeedback();
+            add.focus();
+        });
+        row.append(hourSelect, minuteSelect, periodSelect, remove);
+        rows.append(row);
+        clearScheduleFeedback();
+        return hourSelect;
+    }
+
+    function updateSchedule() {
+        const isDaily = schedule.value === 'daily';
+        picker.hidden = !isDaily;
+        if (isDaily && !rows.children.length) addTime();
+        rows.querySelectorAll('select').forEach(select => select.disabled = !isDaily);
+    }
+
+    dailyTimes.value.split(/[,،;\n]/).map(value => value.trim())
+        .filter(value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)).forEach(addTime);
+    document.getElementById('daily-time-fallback').hidden = true;
+    updateSchedule();
+    showExpiryWarning();
+    expiry.addEventListener('input', showExpiryWarning);
+    schedule.addEventListener('change', updateSchedule);
+    rows.addEventListener('change', clearScheduleFeedback);
+    add.addEventListener('click', () => {
+        const missing = rows.querySelector('select:invalid');
+        if (missing) {
+            feedback.textContent = 'حدّد الساعة والدقيقة والفترة للموعد الحالي أولًا.';
+            missing.focus();
+        } else if (rows.children.length >= 6) {
+            feedback.textContent = 'يمكنك إضافة ستة مواعيد يومية فقط.';
+        } else {
+            addTime().focus();
+        }
+    });
+    form.addEventListener('submit', () => {
+        dailyTimes.value = schedule.value === 'daily' ? Array.from(rows.children).map(row => {
+            const [hour, minute, period] = row.querySelectorAll('select');
+            const hour24 = Number(hour.value) % 12 + (period.value === 'pm' ? 12 : 0);
+            return twoDigits(hour24) + ':' + minute.value;
+        }).join(', ') : '';
+    });
+ })();
+ </script>
+}

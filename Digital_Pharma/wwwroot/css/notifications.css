@@ -1,0 +1,45 @@
+.notification-list { display:grid; gap:12px; margin-top:18px; }
+.notification-card {
+    background:#17263a;
+    border:1px solid #34465e;
+    border-radius:14px;
+    padding:14px 18px;
+    overflow-wrap:anywhere;
+}
+.notification-card[data-priority="urgent"] { border-inline-start:3px solid #ff8994; }
+.notification-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 14px; }
+.notification-card h2 { font-size:1.2rem; font-weight:750; margin:0; }
+.notification-card p { margin:5px 0 0; }
+.notification-card time { color:#9de8dc; font-weight:700; }
+.notification-new { color:#9de8dc; font-size:.9rem; }
+.notification-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.notification-actions .btn { min-height:44px; font-weight:650; }
+
+.notification-card[data-system-notification="dose"] {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px 24px;
+    background:#18273b;
+    border-color:#36516a;
+    border-radius:18px;
+}
+.notification-dose-heading { min-width:0; }
+.notification-dose-heading h2 { font-size:1.3rem; }
+.notification-dose-time {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    margin-top:5px;
+    color:#b6e8ee;
+    font-size:1.45rem;
+    line-height:1.3;
+}
+.notification-dose-time time { font-size:1.65rem; color:inherit; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.notification-card[data-system-notification="dose"] .notification-actions { margin:0; }
+.notification-actions .btn { border-radius:999px; padding:9px 16px; }
+.notification-actions .notification-taken { background:var(--dp-accent); border-color:var(--dp-accent); color:var(--dp-accent-ink); }
+.notification-actions .notification-taken:hover { background:var(--dp-accent-hover); border-color:var(--dp-accent-hover); color:var(--dp-accent-ink); }
+.notification-actions .notification-snooze { color:#b6e8ee; border-color:#5d879a; }
+.notification-actions .notification-snooze:hover { color:white; background:#234458; }

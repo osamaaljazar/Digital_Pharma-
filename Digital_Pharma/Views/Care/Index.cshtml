@@ -1,38 +1,137 @@
 @model CareLinksPage
-@{ViewData["Title"]="طبيبي";}
+@{
+    ViewData["Title"] = "طبيبي";
+    var choosing = Context.Request.Query["choose"] == "true" || !string.IsNullOrWhiteSpace(Model.Query);
+    var currentLinks = Model.Links.Where(link => link.Status is "active" or "pending").ToList();
+    var pastLinks = Model.Links.Where(link => link.Status is not ("active" or "pending")).ToList();
+    var availableDoctors = Model.Doctors.Where(doctor => currentLinks.All(link => link.DoctorId != doctor.Id)).ToList();
+}
 <link rel="stylesheet" href="~/css/doctor-workflow.css" />
-<main class="workflow"><h1>طبيبي</h1>
-<p>اختر طبيباً معتمداً وأرسل طلب متابعة. يستطيع الاطلاع على ملفك بعد قبول الطلب فقط.</p>
-<aside class="offcanvas offcanvas-end bg-dark text-light" id="care-consent-details" tabindex="-1" aria-labelledby="care-consent-details-title">
- <div class="offcanvas-header">
-  <h2 class="offcanvas-title h5" id="care-consent-details-title">نطاق الموافقة</h2>
-  <button type="button" class="btn-close btn-close-white m-0" data-bs-dismiss="offcanvas" aria-label="إغلاق"></button>
- </div>
- <div class="offcanvas-body lh-lg">
-  <p>تتيح الموافقة للطبيب اسمك وتاريخ ميلادك والجنس وحالة الحمل والحالات الصحية والملاحظات والحساسيات، وقائمة الأدوية بما فيها المتوقفة والجرعات والتعليمات والكمية والصلاحية، وتنبيهات المراجعة وسجل الجرعات.</p>
-  <p>الربط يمنح الاطلاع فقط. تعديل العلاج يحتاج موافقة إضافية منفصلة يمكنك سحبها.</p>
-  <p>يمكنك إلغاء الربط في أي وقت لمنع الوصول اللاحق. الإلغاء لا يمحو ما سبق للطبيب الاطلاع عليه. اسمك يظهر للطبيب مع طلبك قبل القبول.</p>
- </div>
-</aside>
-<h2>طلباتي والأطباء المرتبطون</h2>
-@if(Model.Links.Count==0){<p>لا يوجد طلب متابعة بعد.</p>}
-@foreach(var link in Model.Links){<section class="panel"><h3>@link.Doctor.FullName</h3><p>@CareStatus.Label(link.Status) · الموافقة: @link.ConsentedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm")</p>
-@if(link.Doctor.Status!=DoctorApplicationStatus.Approved || !link.Doctor.IsVerified){<p>اعتماد الطبيب غير فعّال حالياً؛ لا يحق له فتح الملف.</p>}
-@if(link.Status=="active"){
-<div class="permission-box"><h4>صلاحية تعديل الخطة الدوائية</h4>
-@if(link.CanManageTreatment){<p>سمحت لهذا الطبيب بإضافة العلاج وتعديل جرعته ومواعيده وتعليماته وإيقافه، مع إشعارك بكل تغيير.</p><form asp-action="TreatmentPermission" method="post"><input type="hidden" name="id" value="@link.Id"/><input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)"/><input type="hidden" name="allow" value="false"/><div class="actions"><button class="action secondary">سحب صلاحية تعديل العلاج</button></div></form>}
-else{<form asp-action="TreatmentPermission" method="post"><input type="hidden" name="id" value="@link.Id"/><input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)"/><input type="hidden" name="allow" value="true"/><label class="check"><input type="checkbox" name="consent" value="true" required/><span>أوافق على أن يضيف هذا الطبيب أدويتي ويعدّل الجرعات والمواعيد والتعليمات ويوقف العلاج. سيظهر كل تغيير في إشعارات حسابي.</span></label><div class="actions"><button class="action">السماح بتعديل العلاج</button></div></form>}
-</div>}
-@if(link.Status is "pending" or "active"){<form asp-action="Revoke" method="post"><input type="hidden" name="id" value="@link.Id"/><input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)"/><button class="action">إلغاء الطلب / الربط وسحب الوصول</button></form>}
-</section>}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
- <h2 class="m-0">اختيار طبيب معتمد</h2>
- <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="offcanvas" data-bs-target="#care-consent-details" aria-controls="care-consent-details">نطاق الموافقة</button>
-</div>
-<form method="get" class="panel"><label for="q">الاسم أو التخصص</label><input id="q" name="q" value="@Model.Query" maxlength="100"/><button class="action">بحث</button></form>
-<p class="muted">يعرض البحث حتى 30 طبيباً؛ استخدم الاسم لتحديد النتائج.</p>
-@foreach(var doctor in Model.Doctors){var link=Model.Links.SingleOrDefault(l=>l.DoctorId==doctor.Id);<section class="panel"><h3>@doctor.FullName</h3><p>@doctor.Specialization · @doctor.Country · @doctor.LicensingAuthority · الترخيص: @doctor.LicenseNumber</p>
-@if(link==null || link.Status is "revoked" or "rejected"){<form asp-action="SendRequest" method="post"><input type="hidden" name="doctorId" value="@doctor.Id"/><input type="hidden" name="version" value="@(link==null?"":Convert.ToBase64String(link.RowVersion))"/><label class="check"><input type="checkbox" name="consent" value="true" required/><span>أوافق على مشاركة ملفي الصحي وأدويتي وسجل جرعاتي مع هذا الطبيب عند قبوله طلبي، حتى ألغي الربط. التفاصيل في «نطاق الموافقة».</span></label><button class="action">إرسال طلب المتابعة</button></form>}else{<p>@CareStatus.Label(link.Status)</p>}
-</section>}
-@if(Model.Doctors.Count==0){<p>لا يوجد طبيب معتمد مطابق للبحث.</p>}
+<main class="workflow">
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h1 class="m-0">@(choosing ? "اختيار طبيب" : "طبيبي")</h1>
+        @if (choosing)
+        {
+            <a class="btn btn-outline-light px-3 py-2" asp-action="Index">العودة إلى طبيبي</a>
+        }
+        else
+        {
+            <a class="action m-0" asp-action="Index" asp-route-choose="true">اختيار طبيب</a>
+        }
+    </header>
+
+    @if (choosing)
+    {
+        <form asp-action="Index" method="get" class="panel">
+            <input type="hidden" name="choose" value="true" />
+            <label for="q">ابحث باسم الطبيب أو التخصص</label>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input class="flex-grow-1 w-auto" id="q" name="q" type="search" value="@Model.Query" maxlength="100" />
+                <button class="action m-0" type="submit">بحث</button>
+            </div>
+        </form>
+        @if (availableDoctors.Count == 0)
+        {
+            <p class="panel">لا يوجد طبيب متاح يطابق البحث.</p>
+        }
+        @foreach (var doctor in availableDoctors)
+        {
+            var previousLink = pastLinks.SingleOrDefault(link => link.DoctorId == doctor.Id);
+            <article class="panel">
+                <h2 class="h4">@doctor.FullName</h2>
+                <p class="muted mb-2">@doctor.Specialization</p>
+                <details>
+                    <summary class="py-2">بيانات الترخيص</summary>
+                    <p class="muted">@doctor.Country · @doctor.LicensingAuthority · @doctor.LicenseNumber</p>
+                </details>
+                <details>
+                    <summary class="py-2 fw-bold">إرسال طلب متابعة</summary>
+                    <form asp-action="SendRequest" method="post">
+                        <input type="hidden" name="doctorId" value="@doctor.Id" />
+                        <input type="hidden" name="version" value="@(previousLink == null ? "" : Convert.ToBase64String(previousLink.RowVersion))" />
+                        <p>يظهر اسمك للطبيب مع الطلب. بعد قبوله، يستطيع الاطلاع على ملفك الصحي وأدويتك وسجل جرعاتك حتى تلغي الربط.</p>
+                        <button type="button" class="btn btn-outline-light px-3 py-2" data-bs-toggle="offcanvas" data-bs-target="#care-consent-details" aria-controls="care-consent-details">نطاق الموافقة</button>
+                        <label class="check"><input type="checkbox" name="consent" value="true" required /><span>أوافق على مشاركة هذه البيانات مع هذا الطبيب.</span></label>
+                        <button class="action" type="submit">إرسال الطلب</button>
+                    </form>
+                </details>
+            </article>
+        }
+        <aside class="offcanvas offcanvas-end bg-dark text-light" id="care-consent-details" tabindex="-1" aria-labelledby="care-consent-details-title">
+            <div class="offcanvas-header">
+                <h2 class="offcanvas-title h5" id="care-consent-details-title">نطاق الموافقة</h2>
+                <button type="button" class="btn-close btn-close-white m-0" data-bs-dismiss="offcanvas" aria-label="إغلاق"></button>
+            </div>
+            <div class="offcanvas-body lh-lg">
+                <p>بعد قبول الطلب، يستطيع الطبيب الاطلاع على اسمك وتاريخ ميلادك وجنسك وحالة الحمل والحالات الصحية والملاحظات والحساسيات، والأدوية الحالية والمتوقفة، والجرعات والتعليمات والكمية والصلاحية، والتنبيهات وسجل الجرعات.</p>
+                <p>تعديل العلاج يحتاج موافقة منفصلة. يمكنك إلغاء الربط في أي وقت لمنع الوصول اللاحق إلى ملفك.</p>
+                <p>إلغاء الربط لا يمحو المعلومات التي سبق للطبيب الاطلاع عليها.</p>
+            </div>
+        </aside>
+    }
+    else
+    {
+        @if (currentLinks.All(link => link.Status != "active"))
+        {
+            <p class="panel">لا يوجد طبيب مرتبط.</p>
+        }
+        @foreach (var link in currentLinks.OrderBy(link => link.Status != "active"))
+        {
+            var pending = link.Status == "pending";
+            <article class="panel">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2 class="h4 mb-1">@link.Doctor.FullName</h2>
+                        <p class="muted mb-2">@link.Doctor.Specialization</p>
+                    </div>
+                    <span class="status">@(pending ? "بانتظار قبول الطبيب" : "مرتبط")</span>
+                </div>
+                @if (link.Doctor.Status != DoctorApplicationStatus.Approved || !link.Doctor.IsVerified)
+                {
+                    <p class="text-warning">اعتماد الطبيب غير فعّال. الوصول إلى ملفك موقوف.</p>
+                }
+                <details>
+                    <summary class="py-2 fw-bold">@(pending ? "إدارة الطلب" : "إدارة الربط")</summary>
+                    @if (!pending)
+                    {
+                        <form asp-action="TreatmentPermission" method="post" class="mb-3">
+                            <input type="hidden" name="id" value="@link.Id" />
+                            <input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)" />
+                            <input type="hidden" name="allow" value="@(link.CanManageTreatment ? "false" : "true")" />
+                            @if (!link.CanManageTreatment)
+                            {
+                                <label class="check"><input type="checkbox" name="consent" value="true" required /><span>أوافق على أن يضيف الطبيب الأدوية ويعدّل جرعاتها ومواعيدها وتعليماتها أو يوقفها. سأُشعَر بكل تغيير.</span></label>
+                            }
+                            <button class="btn btn-outline-light px-3 py-2" type="submit">@(link.CanManageTreatment ? "سحب صلاحية تعديل العلاج" : "السماح بتعديل العلاج")</button>
+                        </form>
+                    }
+                    <form asp-action="Revoke" method="post">
+                        <input type="hidden" name="id" value="@link.Id" />
+                        <input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)" />
+                        <button class="btn btn-outline-danger px-3 py-2" type="submit">@(pending ? "إلغاء الطلب" : "إلغاء الربط")</button>
+                    </form>
+                </details>
+            </article>
+        }
+        @if (pastLinks.Count != 0)
+        {
+            <details class="mt-3">
+                <summary class="py-2">الطلبات السابقة</summary>
+                <ul class="mt-2">
+                    @foreach (var link in pastLinks)
+                    {
+                        <li class="mb-2">@link.Doctor.FullName · @CareStatus.Label(link.Status)</li>
+                    }
+                </ul>
+            </details>
+        }
+        <details class="mt-3">
+            <summary class="py-2 fw-bold">نطاق الموافقة</summary>
+            <div class="panel lh-lg mb-0">
+                <p>بعد قبول الطلب، يستطيع الطبيب الاطلاع على اسمك وتاريخ ميلادك وجنسك وحالة الحمل والحالات الصحية والملاحظات والحساسيات، والأدوية الحالية والمتوقفة، والجرعات والتعليمات والكمية والصلاحية، والتنبيهات وسجل الجرعات.</p>
+                <p>تعديل العلاج يحتاج موافقة منفصلة. يمكنك إلغاء الربط في أي وقت لمنع الوصول اللاحق إلى ملفك.</p>
+                <p>إلغاء الربط لا يمحو المعلومات التي سبق للطبيب الاطلاع عليها.</p>
+            </div>
+        </details>
+    }
 </main>

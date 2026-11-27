@@ -1,0 +1,50 @@
+@model InteractionHistoryGroup
+@{ ViewData["Title"] = "نتيجة الفحص المحفوظة"; }
+<link rel="stylesheet" href="~/css/check-history.css" asp-append-version="true" />
+
+<main class="checks-page">
+    <header class="checks-head">
+        <h1>نتيجة الفحص المحفوظة</h1>
+        <a class="check-action" asp-action="History" asp-route-page="@ViewData["HistoryPage"]">العودة إلى سجل الفحوص</a>
+    </header>
+    <p class="check-meta">تاريخ الفحص <bdi>@Model.EvaluatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd/MM/yyyy · HH:mm")</bdi> · توقيت عمّان</p>
+    <div class="check-list">
+        @foreach (var result in Model.Results)
+        {
+            <article class="check-card check-result" data-severity="@result.Severity" data-speech-card>
+                <header class="check-result-head">
+                    <h2 class="check-names"><bdi>@result.Drug1Name</bdi><bdi>@result.Drug2Name</bdi></h2>
+                    <span class="check-badge">@InteractionHistoryGroup.SeverityLabel(result.Severity, result.EvidenceStatus)</span>
+                </header>
+                @if (!string.IsNullOrWhiteSpace(result.ResultMessage))
+                {
+                    <p>@result.ResultMessage</p>
+                }
+                @if (result.EvidenceStatus != "complete")
+                {
+                    <p class="check-evidence">مصادر الفحص غير مكتملة أو غير موثّقة في هذا السجل.</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(result.EvidenceNote) && result.EvidenceNote != result.ResultMessage)
+                {
+                    <p class="check-meta">@result.EvidenceNote</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(result.AiAnalysis))
+                {
+                    <h3>تفاصيل الفحص</h3><p>@result.AiAnalysis</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(result.Recommendation))
+                {
+                    <h3>التوصية المحفوظة</h3><p>@result.Recommendation</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(result.SafeAlternatives))
+                {
+                    <h3>البدائل المذكورة</h3><p>@result.SafeAlternatives</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(result.SourceSummary))
+                {
+                    <p class="check-meta">@result.SourceSummary</p>
+                }
+            </article>
+        }
+    </div>
+</main>

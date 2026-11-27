@@ -1,10 +1,9 @@
 @model DoctorApplicationInput
 @{ ViewData["Title"]="طلب اعتماد طبيب"; }
-<link rel="stylesheet" href="~/css/doctor-workflow.css" />
-<main class="workflow">
-    <span class="eyebrow">DIGITAL PHARMA · الحساب المهني</span>
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<main class="workflow professional-workspace">
     <h1>التقدم بطلب اعتماد طبيب</h1>
-    <p class="muted">أدخل معلوماتك المهنية بدقة. تقديم الطلب لا يمنحك صلاحيات الطبيب؛ تُفعّل بعد مراجعة المدير لهويتك وترخيصك.</p>
+    <p class="muted">تُفعّل صلاحيات الطبيب بعد التحقق من الهوية والترخيص.</p>
     <form asp-controller="Doctor" asp-action="Apply" method="post" class="panel">
         <div asp-validation-summary="All" role="alert"></div>
         <input asp-for="Version" type="hidden" />
@@ -16,7 +15,6 @@
             <div><label asp-for="LicensingAuthority">الجهة المصدرة للترخيص</label><input asp-for="LicensingAuthority" required maxlength="200" /></div>
             <div><label asp-for="ContactPhone">رقم التواصل المهني</label><input asp-for="ContactPhone" type="tel" required maxlength="30" autocomplete="tel" /></div>
         </div>
-        <p class="muted">قد يطلب المدير استكمال معلومات التحقق. يمكنك متابعة حالة الطلب وملاحظاته من حسابك.</p>
         <button class="action" type="submit">إرسال الطلب للمراجعة</button>
     </form>
 </main>

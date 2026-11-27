@@ -26,6 +26,8 @@ builder.Services.AddScoped<AccountPasswordService>();
 builder.Services.AddScoped<PasswordResetEmailService>();
 builder.Services.AddScoped<HealthReviewEngine>();
 builder.Services.AddScoped<HealthPageService>();
+builder.Services.AddScoped<VisitReportPdf>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<PatientAlertService>();
 builder.Services.AddHttpClient<IDrugLabelClient,DrugLabelClient>(client=> {client.Timeout=TimeSpan.FromSeconds(12);client.MaxResponseContentBufferSize=8*1024*1024;});
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
@@ -76,6 +78,19 @@ builder.Services.AddRateLimiter(options =>
             PermitLimit = 6, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
             AutoReplenishment = true
         }));
+    options.AddPolicy("emailCode", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 24, Window = TimeSpan.FromMinutes(5), QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("azureSpeech", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        }));
     options.AddPolicy("aiChat", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? context.Connection.RemoteIpAddress?.ToString()
@@ -102,7 +117,13 @@ builder.Services.AddDbContext<PharmaDbContext>(options =>
 
 // Services
 builder.Services.AddScoped<OpenFdaService>();
-builder.Services.AddHttpClient<OpenFdaService>();
+builder.Services.AddHttpClient("AzureSpeech", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+builder.Services.AddHttpClient<OpenFdaService>(client => client.Timeout = TimeSpan.FromSeconds(10));
 
 builder.Services.AddHttpClient<GeminiAiService>(client =>
 {
@@ -111,6 +132,13 @@ builder.Services.AddHttpClient<GeminiAiService>(client =>
 });
 
 var app = builder.Build();
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<PharmaDbContext>();
+    await database.Database.MigrateAsync();
+}
+
 if (args.Contains("--encrypt-sensitive-data"))
 {
     if (!args.Contains("--confirm"))
@@ -180,6 +208,23 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.HasClaim("account_completion", "required"))
+    {
+        var controller = context.GetRouteValue("controller") as string;
+        var action = context.GetRouteValue("action") as string;
+        if (!string.Equals(controller, "Home", StringComparison.OrdinalIgnoreCase) ||
+            !(string.Equals(action, "CompleteAccount", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(action, "Logout", StringComparison.OrdinalIgnoreCase)))
+        {
+            var links = context.RequestServices.GetRequiredService<LinkGenerator>();
+            context.Response.Redirect(links.GetPathByAction(context, "CompleteAccount", "Home")!);
+            return;
+        }
+    }
+    await next(context);
+});
 app.UseAuthorization();
 
 app.MapControllerRoute(

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 namespace Digital_Pharma.Models;
 public class TreatmentInput : MedicationCardInput {
+ [Required] public override string? ChangeReason {get;set;}
  public int LinkId {get;set;}
  [Required] public string LinkVersion {get;set;}="";
  public string? LabelId {get;set;}

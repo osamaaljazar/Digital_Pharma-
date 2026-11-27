@@ -1,9 +1,57 @@
 @model DigitalPharma.MVC.ViewComponents.NotificationNavModel
 <div class="notification-host">
- <a class="notification-bell @(Model.Count>0?"has-unread":"")" asp-controller="Notifications" asp-action="Index" aria-label="الإشعارات: @Model.Count غير مقروء" title="الإشعارات">
+ <a id="notification-preview-trigger" class="notification-bell @(Model.Count>0?"has-unread":"")" asp-controller="Notifications" asp-action="Index" aria-label="الإشعارات: @Model.Count غير مقروء" title="الإشعارات">
   <i class="fa-regular fa-bell" aria-hidden="true"></i>
   @if(Model.Count>0){<span class="notification-count">@(Model.Count>9?"9+":Model.Count.ToString())</span>}
  </a>
+ <section popover id="notification-preview" class="notification-preview" data-refresh-url="@Url.Action("Preview", "Notifications")" aria-labelledby="notification-preview-title">
+  <header>
+   <h2 id="notification-preview-title">الإشعارات</h2>
+   <button type="button" popovertarget="notification-preview" popovertargetaction="hide" aria-label="إغلاق الإشعارات">
+    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+   </button>
+  </header>
+  <div class="notification-preview-list">
+   @if (Model.Alerts.Count == 0 && Model.Updates.Count == 0)
+   {
+    <p class="notification-preview-empty">لا توجد إشعارات حاليًا.</p>
+   }
+   @foreach (var alert in Model.Alerts)
+   {
+    <article class="notification-preview-item">
+     <i class="fa-solid @(alert.Dose != null ? "fa-clock" : "fa-circle-exclamation")" aria-hidden="true"></i>
+     <div>
+      <strong>@if (alert.Dose != null) { <text>جرعة </text> }<bdi>@alert.Title</bdi></strong>
+      <p dir="auto">@alert.Message</p>
+     </div>
+     @if (alert.Dose is { } dose)
+     {
+      <form class="notification-preview-actions" asp-controller="Doses" asp-action="Record" method="post">
+       <input type="hidden" name="medicationId" value="@dose.MedicationId" />
+       <input type="hidden" name="day" value="@dose.Day.ToString("yyyy-MM-dd")" />
+       <input type="hidden" name="time" value="@dose.Time" />
+       <input type="hidden" name="version" value="@dose.Version" />
+       <input type="hidden" name="fromNotifications" value="true" />
+       <button type="submit" name="status" value="taken" aria-label="تسجيل تناول الجرعة">تناول</button>
+       <button type="submit" class="preview-snooze" asp-controller="Notifications" asp-action="SnoozeDose" aria-label="تأجيل التذكير 15 دقيقة">تأجيل</button>
+      </form>
+     }
+    </article>
+   }
+   @foreach (var update in Model.Updates)
+   {
+    <a class="notification-preview-item" asp-controller="Notifications" asp-action="Details" asp-route-id="@update.Id">
+     <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>
+     <div>
+      <strong>تحديث من الطبيب @update.DoctorName</strong>
+      <p><bdi>@update.CreatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm")</bdi>@if (update.IsUnread) { <span class="notification-preview-new">جديد</span> }</p>
+     </div>
+    </a>
+   }
+  </div>
+  <p class="notification-preview-feedback" role="status"></p>
+  <footer><a asp-controller="Notifications" asp-action="Index">عرض جميع الإشعارات</a></footer>
+ </section>
 </div>
 @if(Model.LatestId.HasValue){
  <aside class="doctor-toast" data-notification-id="@Model.LatestId" role="status" aria-live="polite">

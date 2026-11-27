@@ -44,7 +44,7 @@
         * { box-sizing: border-box; }
         body {
             font-family: 'Tajawal', sans-serif;
-            background: linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);
+            background: var(--dp-page-background);
             min-height: 100vh; color: #f8fafc; margin: 0;
         }
         .shared-navbar {
@@ -62,7 +62,7 @@
         }
         .brand .bico {
             width: 36px; height: 36px;
-            background: linear-gradient(135deg,#00c9a7,#0d6efd);
+            background: var(--dp-action-gradient);
             border-radius: 9px; display: flex; align-items: center; justify-content: center;
             font-size: 1rem; color: white;
         }
@@ -119,14 +119,14 @@
         /* CTA */
         .cta-box {
             text-align: center; padding: 32px;
-            background: linear-gradient(135deg,rgba(0,201,167,.1),rgba(13,110,253,.1));
+            background: linear-gradient(135deg,rgba(0,201,167,.1),rgba(40,181,166,.1));
             border: 1px solid rgba(0,201,167,.2); border-radius: 16px; margin-top: 24px;
         }
         .cta-box h3 { font-size: 1.1rem; font-weight: 700; color: white; margin-bottom: 8px; }
         .cta-box p { color: rgba(255,255,255,.55); font-size: .88rem; margin-bottom: 18px; }
         .btn-signup {
             padding: 14px 32px;
-            background: linear-gradient(135deg,#00c9a7,#0d6efd);
+            background: var(--dp-action-gradient);
             border: none; border-radius: 12px; color: white;
             font-family: 'Tajawal', sans-serif; font-size: .95rem; font-weight: 700;
             cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
@@ -139,6 +139,7 @@
         .not-found h2 { color: rgba(255,255,255,.5); font-size: 1.3rem; margin-bottom: 10px; }
         .not-found p { color: rgba(255,255,255,.3); font-size: .9rem; }
     </style>
+<link rel="stylesheet" href="~/css/site-colors.css" asp-append-version="true" />
 </head>
 <body>
     <nav class="shared-navbar">

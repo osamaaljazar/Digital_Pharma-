@@ -1,9 +1,9 @@
 @model Doctor
 @{ ViewData["Title"]="مراجعة طلب طبيب"; }
-<link rel="stylesheet" href="~/css/doctor-workflow.css" />
-<main class="workflow">
-    <a asp-action="Index">العودة إلى الطلبات</a>
-    <div class="top"><h1>مراجعة طلب @Model.FullName</h1><span class="status">@DoctorStatusText.Label(Model.Status)</span></div>
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<main class="workflow professional-workspace">
+    <a class="action secondary" asp-action="Index"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة إلى الطلبات</a>
+    <div class="workspace-heading"><h1>مراجعة طلب @Model.FullName</h1><span class="status">@DoctorStatusText.Label(Model.Status)</span></div>
     <section class="panel"><h2>البيانات المقدمة</h2><dl class="grid">
         <div><dt>البريد الإلكتروني للحساب</dt><dd>@Model.User?.Email</dd></div>
         <div><dt>رقم التواصل</dt><dd>@Model.ContactPhone</dd></div>
@@ -31,17 +31,17 @@
         <label for="Note" style="margin-top:20px">سبب القرار وطريقة التحقق — تظهر للطبيب</label>
         <textarea name="Note" id="Note" rows="4" maxlength="2000" required placeholder="اكتب سبب القرار. عند الاعتماد، دوّن كيف تحققت من الهوية والترخيص والمرجع المستخدم."></textarea>
         <label class="check"><input type="checkbox" name="CredentialsChecked" value="true" />
-            <span>عند الاعتماد: أؤكد أنني تحققت من هوية مقدم الطلب وصحة ترخيصه. تقديم البيانات وحده ليس إثباتاً.</span></label>
+            <span>عند الاعتماد: أؤكد أنني تحققت من هوية الطبيب وصحة ترخيصه.</span></label>
         <button type="submit" class="action">حفظ القرار</button>
     </form>
-    } else { <p class="panel muted">بانتظار إعادة إرسال الطبيب طلبه بعد التصحيح. لا يمكن اعتماد النسخة المرفوضة أو الناقصة مباشرة.</p> }
-    <section class="panel"><h2>سجل القرارات</h2><ul class="timeline">
+    } else { <p class="panel muted">بانتظار تصحيح الطلب وإعادة إرساله.</p> }
+    <details class="panel workspace-details"><summary>سجل القرارات</summary><ul class="timeline">
     @foreach(var entry in Model.Reviews.OrderByDescending(r=>r.CreatedAt).ThenByDescending(r=>r.Id)) {
         <li><strong>@DoctorStatusText.Label(entry.Status)</strong> · @entry.ActorUser.UserName
             <br /><time>@entry.CreatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm") (عمّان)</time>
             <p class="note">@entry.Note</p>
         </li>
     }
-    </ul></section>
+    </ul></details>
 </main>
 

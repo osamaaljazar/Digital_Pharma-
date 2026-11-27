@@ -17,7 +17,7 @@ namespace Digital_Pharma.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.10")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -383,6 +383,35 @@ namespace Digital_Pharma.Migrations
                     b.ToTable("DoseRecords");
                 });
 
+            modelBuilder.Entity("Digital_Pharma.Models.DrugInquiry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DrugName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Id");
+
+                    b.ToTable("DrugInquiries");
+                });
+
             modelBuilder.Entity("Digital_Pharma.Models.EmailConfirmationToken", b =>
                 {
                     b.Property<int>("Id")
@@ -390,6 +419,9 @@ namespace Digital_Pharma.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CodeAttempts")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -673,6 +705,38 @@ namespace Digital_Pharma.Migrations
                     b.ToTable("Searches");
                 });
 
+            modelBuilder.Entity("Digital_Pharma.Models.SharedVisitReport", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CareLinkId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PreviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareLinkId", "PreviewId")
+                        .IsUnique();
+
+                    b.ToTable("SharedVisitReports");
+                });
+
             modelBuilder.Entity("Digital_Pharma.Models.TreatmentChange", b =>
                 {
                     b.Property<int>("Id")
@@ -787,6 +851,9 @@ namespace Digital_Pharma.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("ProfileCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequiresAccountCompletion")
                         .HasColumnType("bit");
 
                     b.Property<int>("SessionVersion")
@@ -992,6 +1059,15 @@ namespace Digital_Pharma.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Digital_Pharma.Models.DrugInquiry", b =>
+                {
+                    b.HasOne("Digital_Pharma.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Digital_Pharma.Models.EmailConfirmationToken", b =>
                 {
                     b.HasOne("Digital_Pharma.Models.User", "User")
@@ -1073,6 +1149,17 @@ namespace Digital_Pharma.Migrations
                     b.Navigation("Doctor");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Digital_Pharma.Models.SharedVisitReport", b =>
+                {
+                    b.HasOne("Digital_Pharma.Models.CareLink", "CareLink")
+                        .WithMany()
+                        .HasForeignKey("CareLinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CareLink");
                 });
 
             modelBuilder.Entity("Digital_Pharma.Models.TreatmentChange", b =>

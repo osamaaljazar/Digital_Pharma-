@@ -23,17 +23,28 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
   var m=await db.UserMedications.SingleOrDefaultAsync(m=>m.Id==input.Id && m.UserId==UserId);
   if(m==null)return NotFound();
   input.DrugName=m.DrugName;
+  var keepsSavedDose = input.DoseAmount == m.DoseAmount && input.QuantityUnit == m.QuantityUnit;
+  var doseUnit = input.DoseAmount.HasValue
+   ? input.DoseUnit ?? (keepsSavedDose ? m.DoseUnit : input.QuantityUnit) ?? input.QuantityUnit ?? m.DoseUnit
+   : null;
+  input.DoseUnit ??= doseUnit;
+  if (input.DoseAmount.HasValue && !MedicationCardInput.Units.ContainsKey(doseUnit ?? ""))
+   ModelState.AddModelError(nameof(input.QuantityUnit), "اختر وحدة الكمية لتحديد وحدة الجرعة.");
+  var times = MedicationCardInput.Times(input.DailyTimes);
+  if (input.ScheduleKind == "daily" && times.Length > 6 &&
+      !times.Order().SequenceEqual(MedicationCardInput.Times(m.DailyTimes).Order()))
+   ModelState.AddModelError(nameof(input.DailyTimes), "يمكنك تسجيل ستة مواعيد يومية كحد أقصى.");
   if(!ModelState.IsValid) {
    input.History=await db.MedicationChanges.AsNoTracking().Where(c=>c.UserMedicationId==m.Id).OrderByDescending(c=>c.Id).Take(20).ToListAsync();
    return View(input);
   }
   if(input.Version!=Convert.ToBase64String(m.RowVersion))return Conflict("تغيرت بطاقة الدواء في نافذة أخرى. أعد تحميلها قبل الحفظ.");
   var before=JsonSerializer.Serialize(Snapshot(m));
-  m.DoseAmount=input.DoseAmount;m.DoseUnit=input.DoseUnit;m.ScheduleKind=input.ScheduleKind;
+  m.DoseAmount=input.DoseAmount;m.DoseUnit=doseUnit;m.ScheduleKind=input.ScheduleKind;
   m.DailyTimes=input.ScheduleKind=="daily"?string.Join(", ",MedicationCardInput.Times(input.DailyTimes).Order()):null;
   m.Quantity=input.Quantity;m.QuantityUnit=input.QuantityUnit;m.ExpiryDate=input.ExpiryDate?.Date;
   m.Instructions=input.Instructions?.Trim();m.Notes=input.Notes?.Trim();m.IsStopped=input.Status=="stopped";m.UpdatedAt=DateTimeOffset.UtcNow;
-  db.MedicationChanges.Add(new(){Medication=m,CreatedAt=m.UpdatedAt.Value,Reason=input.ChangeReason.Trim(),BeforeJson=before,AfterJson=JsonSerializer.Serialize(Snapshot(m))});
+  db.MedicationChanges.Add(new(){Medication=m,CreatedAt=m.UpdatedAt.Value,Reason=input.ChangeReason?.Trim() ?? "",BeforeJson=before,AfterJson=JsonSerializer.Serialize(Snapshot(m))});
   try{await db.SaveChangesAsync();}catch(DbUpdateConcurrencyException){return Conflict("تغيرت البطاقة أثناء الحفظ. أعد تحميل الصفحة.");}
   TempData["MedSuccess"]="حُفظت بطاقة الدواء وتحدّثت مراجعة أدويتك.";
   return RedirectToAction("MyMedications","Home");
@@ -70,8 +81,8 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
   medication.DrugName=label.DisplayName;medication.LabelId=label.Id;medication.LabelJson=JsonSerializer.Serialize(label);
   medication.LabelRetrievedAt=DateTimeOffset.UtcNow;if(notes!=null)medication.Notes=notes.Trim();
   try{await db.SaveChangesAsync(ct);}catch(DbUpdateException){TempData["LabelError"]="تغيرت قائمة الأدوية أثناء الحفظ. حدّث الصفحة.";return RedirectToAction(nameof(Search));}
-  TempData["Success"]="حُفظ المنتج المرتبط بنشرته. راجع التنبيهات أدناه.";
-  return RedirectToAction("Review","Health");
+  TempData["Success"]="حُفظ الدواء. يمكنك تسجيل الكمية والصلاحية والمواعيد من بطاقة الدواء.";
+  return RedirectToAction("MyMedications","Home");
  }
 }
 

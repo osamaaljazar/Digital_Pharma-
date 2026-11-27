@@ -1,0 +1,69 @@
+.workflow.settings-page { max-inline-size: 780px; }
+.settings-layout { display:grid; gap:16px; }
+.settings-page .settings-layout > .panel {
+    margin:0;
+    min-inline-size:0;
+    border:1px solid rgba(148,174,205,.2);
+    background:#172438;
+}
+.settings-title { display:flex; align-items:center; gap:.6em; margin:0 0 .85em; font-size:1.25rem; font-weight:800; }
+.settings-title i { color:#70dfce; }
+.settings-email { display:flex; flex-wrap:wrap; gap:5px 14px; margin:0 0 14px; color:#bdcbdc; }
+.settings-email bdi { color:#f1f5f9; }
+.settings-account summary {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-block-size:48px;
+    padding:10px 12px;
+    border-radius:10px;
+    color:#eaf3fa;
+    font-weight:700;
+    cursor:pointer;
+    list-style:none;
+}
+.settings-account summary::-webkit-details-marker { display:none; }
+.settings-account summary span { flex:1; }
+.settings-account summary i { color:#83dacc; }
+.settings-account summary:hover, .settings-account details[open] > summary {
+    color:#93eadb;
+    background:#20324a;
+}
+.settings-account details[open] .settings-chevron { transform:rotate(180deg); }
+.settings-account form { padding:10px 12px 14px; }
+.settings-page .action { border-radius:999px; }
+.settings-page .settings-back:is(:hover, :focus-visible) { color:#082322; background:#28c8ae; border-color:#28c8ae; }
+.settings-account input[type="date"] { color-scheme:dark; }
+
+.settings-account form :is(input:not([type="hidden"]), select) {
+    border:1px solid #415972;
+    border-radius:14px;
+    background:#1b2d44;
+    color:#f1f5f9;
+}
+.settings-account form :is(input:not([type="hidden"]), select):focus {
+    border-color:#5b898c;
+    border-bottom-color:#42d8bd;
+    box-shadow:0 2px 0 #42d8bd, 0 4px 12px rgba(66,216,189,.16);
+    outline:2px solid transparent;
+}
+
+.settings-access-controls {
+    display:grid;
+    gap:14px;
+    max-inline-size:32rem;
+}
+.settings-access-controls .accessibility-contrast {
+    inline-size:100%;
+    min-block-size:52px;
+    padding-inline:12px;
+}
+.settings-access-controls .accessibility-contrast-icon {
+    display:grid;
+    place-items:center;
+    inline-size:22px;
+    flex-shrink:0;
+}
+.settings-access-controls .accessibility-contrast:focus-within {
+    outline-offset:2px;
+}

@@ -21,6 +21,8 @@ public sealed class HealthReviewEngine {
   if(!string.IsNullOrWhiteSpace(user.HealthNotes)) Add("missing","incomplete","ملاحظات غير مرمّزة","الملاحظات الحرة محفوظة لكنها لا تفسر آلياً كتشخيص. اختر الحالات المطابقة من القائمة عند توفرها.");
   foreach(var allergy in allergyList.Where(a=>a.SubstanceKey==null))
    Add("missing","incomplete",allergy.Name,"الحساسية مسجلة دون مادة فعالة مرتبطة؛ لا يمكن فحصها آلياً. يشمل ذلك أسماء العائلات الدوائية والتفاعلات المتصالبة.");
+  foreach(var allergy in allergyList.Where(a=>a.SubstanceKey?.StartsWith("inactive:")==true))
+   Add("missing","incomplete",allergy.Name,"سُجّلت حساسية من مادة غير فعالة. تحتاج مطابقتها مع مكوّنات كل عبوة إلى مراجعة الصيدلي.");
   foreach(var med in meds) {
    var label=ReadLabel(med);
    if(label==null || label.Names.Substances.Length==0) {Add("missing","incomplete",med.DrugName,"لم تربط مادة فعالة موثقة بهذا الدواء؛ اختر نشرته قبل مراجعة الدواء.");continue;}

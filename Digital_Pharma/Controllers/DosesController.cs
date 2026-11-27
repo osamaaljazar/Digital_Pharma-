@@ -21,7 +21,7 @@ public class DosesController(PharmaDbContext db):Controller {
   var slots=meds.SelectMany(m=>DoseSchedule.Times(m).Select(t=>new DoseSlot(m,t,records.SingleOrDefault(d=>d.MedicationId==m.Id && d.Time==t)))).OrderBy(s=>s.Time).ThenBy(s=>s.Medication.DrugName).ToList();
   return View(new DosesPage {Day=day,NowTime=now.ToString("HH:mm"),Slots=slots,UnscheduledCount=meds.Count(m=>DoseSchedule.Times(m).Length==0),OtherRecords=records.Where(d=>!slots.Any(s=>s.Record?.Id==d.Id)).ToList(),TakenLast7Days=taken,SkippedLast7Days=skipped,RecordedAdherencePercent=taken+skipped==0?null:decimal.Round(taken*100m/(taken+skipped),0)});
  }
- [HttpPost] public async Task<IActionResult> Record(int medicationId,DateTime day,string time,string status,string version) {
+ [HttpPost] public async Task<IActionResult> Record(int medicationId,DateTime day,string time,string status,string version,bool fromNotifications=false, bool fromPreview=false) {
   if(!ModelState.IsValid || status is not ("taken" or "skipped"))return BadRequest("بيانات التسجيل غير صالحة.");
   var now=DoseSchedule.Now;
   if(day!=now.Date || string.CompareOrdinal(time,now.ToString("HH:mm"))>0)return BadRequest("يمكن تسجيل موعد اليوم بعد حلوله فقط. أعد تحميل الجدول.");
@@ -39,7 +39,9 @@ public class DosesController(PharmaDbContext db):Controller {
   var record=new DoseRecord {UserId=UserId,MedicationId=m.Id,Day=day,Time=time,Status=status,DrugName=m.DrugName,DoseAmount=m.DoseAmount!.Value,DoseUnit=m.DoseUnit!,StockDeducted=deducted,RecordedAt=DateTimeOffset.UtcNow};
   db.DoseRecords.Add(record);db.DoseChanges.Add(new(){Record=record,BeforeStatus="unrecorded",AfterStatus=status,Reason="التسجيل الأول",ChangedAt=record.RecordedAt});
   try {await db.SaveChangesAsync();await tx.CommitAsync();}catch(DbUpdateException){return Conflict("تعذر الحفظ بسبب تغيير متزامن. أعد تحميل الجدول قبل المحاولة.");}
-  TempData["Success"]="حُفظ تسجيل الجرعة.";return RedirectToAction(nameof(Index));
+  if (fromPreview) return NoContent();
+  TempData["Success"]="حُفظ تسجيل الجرعة.";
+  return fromNotifications ? RedirectToAction("Index", "Notifications") : RedirectToAction(nameof(Index));
   });
  }
  [HttpGet] public async Task<IActionResult> History(int page=1) {

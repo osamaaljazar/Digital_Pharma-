@@ -33,7 +33,7 @@
     }
     .btn-search-drug {
         padding: 14px 24px;
-        background: linear-gradient(135deg,#00c9a7,#0d6efd);
+        background: var(--dp-action-gradient);
         border: none; border-radius: 12px; color: white;
         font-family: 'Tajawal', sans-serif; font-size: 1rem; font-weight: 700;
         cursor: pointer; transition: all .3s; white-space: nowrap;
@@ -43,7 +43,7 @@
     .btn-search-drug:hover { transform: translateY(-2px); }
     /* Drug header */
     .drug-header {
-        background: linear-gradient(135deg,rgba(0,201,167,.12),rgba(13,110,253,.12));
+        background: linear-gradient(135deg,rgba(0,201,167,.12),rgba(40,181,166,.12));
         border: 1px solid rgba(0,201,167,.2);
         border-radius: 20px; padding: 32px;
         margin-bottom: 24px; text-align: center;
@@ -51,7 +51,7 @@
     }
     .drug-header .dh-icon {
         width: 72px; height: 72px;
-        background: linear-gradient(135deg,#00c9a7,#0d6efd);
+        background: var(--dp-action-gradient);
         border-radius: 50%; margin: 0 auto 16px;
         display: flex; align-items: center; justify-content: center;
         font-size: 1.8rem; color: white;
@@ -137,7 +137,7 @@
                     <div class="medication-photo-field">
                         <input class="medication-photo-input" type="text" name="name" value="@Model?.QueryName"
                                placeholder="أدخل اسم الدواء... مثال: Metformin, Aspirin, Lisinopril"
-                               required autocomplete="off" id="drugNameInput" />
+                               required autocomplete="off" id="drugNameInput" data-name-suggest-url="@Url.Action("DrugSuggest", "Home")" />
                         <partial name="_MedicationPhotoPicker" model='"drugNameInput"' />
                     </div>
                     <button type="submit" class="btn-search-drug">
@@ -147,13 +147,60 @@
             </form>
         </div>
 
-        @if (Model == null || string.IsNullOrEmpty(Model.QueryName))
+        <div class="d-flex justify-content-center mb-3">
+            <a class="btn btn-outline-light history-entry-button px-3 py-2" asp-action="DrugInfo" asp-route-history="true">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> الاستفسارات السابقة
+            </a>
+        </div>
+
+        @if (ViewData["DrugInquiries"] is IReadOnlyList<DrugInquiry> inquiries)
+        {
+            var inquiryPage = (int)(ViewData["DrugInquiryPage"] ?? 1);
+            <section aria-labelledby="drug-inquiry-history-title">
+                <h2 id="drug-inquiry-history-title" class="h5 mb-3">الاستفسارات السابقة</h2>
+                @if (inquiries.Count == 0)
+                {
+                    <p>لا توجد استفسارات سابقة مسجّلة.</p>
+                }
+                @if (inquiryPage > 1 || ViewData["DrugInquiryHasMore"] is true)
+                {
+                    <nav class="d-flex gap-2 mt-3" aria-label="صفحات الاستفسارات السابقة">
+                        @if (inquiryPage > 1)
+                        {
+                            <a class="btn btn-outline-light" asp-action="DrugInfo" asp-route-history="true" asp-route-page="@(inquiryPage - 1)">السابق</a>
+                        }
+                        @if (ViewData["DrugInquiryHasMore"] is true)
+                        {
+                            <a class="btn btn-outline-light" asp-action="DrugInfo" asp-route-history="true" asp-route-page="@(inquiryPage + 1)">التالي</a>
+                        }
+                    </nav>
+                }
+                else
+                {
+                    <div class="row row-cols-1 row-cols-sm-2 g-3">
+                        @foreach (var inquiry in inquiries)
+                        {
+                            <div class="col">
+                                <a class="info-card d-block h-100 text-light text-decoration-none"
+                                   asp-action="DrugInfo" asp-route-inquiryId="@inquiry.Id">
+                                    <strong><bdi>@inquiry.DrugName</bdi></strong>
+                                    <time class="d-block mt-1 text-light opacity-75" datetime="@inquiry.CreatedAt.ToString("O")">
+                                        @inquiry.CreatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd/MM/yyyy HH:mm")
+                                    </time>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+        else if (Model == null || string.IsNullOrEmpty(Model.QueryName))
         {
             <!-- Placeholder state -->
             <div class="placeholder-state">
                 <div class="ps-icon"><i class="fa-solid fa-prescription-bottle-medical"></i></div>
                 <h3>ابحث عن دواء للاطلاع على تفاصيله الكاملة</h3>
-                <p>ستحصل على: الاستخدامات، آلية العمل، الآثار الجانبية، موانع الاستخدام،<br>الأمان في الحمل، وتداخله مع أدويتك المحفوظة.</p>
+                <p>ستحصل على: الاستخدامات، آلية العمل، الآثار الجانبية المحتملة، موانع الاستخدام،<br>الأمان في الحمل، وتداخله مع أدويتك المحفوظة.</p>
                 <div class="quick-drugs">
                     <a href="/Home/DrugInfo?name=Aspirin">Aspirin</a>
                     <a href="/Home/DrugInfo?name=Metformin">Metformin</a>
@@ -188,7 +235,7 @@
             <!-- Conflicts with saved meds (top priority) -->
             @if (!string.IsNullOrEmpty(Model.SavedMedConflicts) && Model.SavedMedConflicts.Length > 5)
             {
-                <div class="alert-info conflict">
+                <div class="alert-info conflict" data-speech-card>
                     <i class="fa-solid fa-triangle-exclamation ai-icon" style="color:#ff4757"></i>
                     <div>
                         <div class="ai-label">⚠️ تعارض مع أدويتك المحفوظة</div>
@@ -200,7 +247,7 @@
             <!-- Condition warnings -->
             @if (!string.IsNullOrEmpty(Model.ConditionWarnings) && Model.ConditionWarnings.Length > 5)
             {
-                <div class="alert-info warning">
+                <div class="alert-info warning" data-speech-card>
                     <i class="fa-solid fa-heart-pulse ai-icon" style="color:#ffa502"></i>
                     <div>
                         <div class="ai-label">تحذير بناءً على حالتك الصحية</div>
@@ -212,7 +259,7 @@
             <!-- Pregnancy safety -->
             @if (!string.IsNullOrEmpty(Model.PregnancySafety))
             {
-                <div class="alert-info @(Model.PregnancySafety.Contains("ممنوع") || Model.PregnancySafety.Contains("خطر") ? "conflict" : "safe")">
+                <div class="alert-info @(Model.PregnancySafety.Contains("ممنوع") || Model.PregnancySafety.Contains("خطر") ? "conflict" : "safe")" data-speech-card>
                     <i class="fa-solid fa-baby ai-icon" style="color:@(Model.PregnancySafety.Contains("ممنوع") || Model.PregnancySafety.Contains("خطر") ? "#ff6b9d" : "#00c9a7")"></i>
                     <div>
                         <div class="ai-label">الأمان أثناء الحمل</div>
@@ -225,7 +272,7 @@
             <div class="info-grid">
                 @if (!string.IsNullOrEmpty(Model.Purpose))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(0,201,167,.15); color:#00c9a7">
                                 <i class="fa-solid fa-stethoscope"></i>
@@ -237,7 +284,7 @@
                 }
                 @if (!string.IsNullOrEmpty(Model.Mechanism))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(99,179,237,.15); color:#63b3ed">
                                 <i class="fa-solid fa-atom"></i>
@@ -249,19 +296,19 @@
                 }
                 @if (!string.IsNullOrEmpty(Model.SideEffects))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(255,165,2,.15); color:#ffa502">
                                 <i class="fa-solid fa-circle-exclamation"></i>
                             </div>
-                            <div class="ic-title">الآثار الجانبية</div>
+                            <div class="ic-title">الآثار الجانبية المحتملة</div>
                         </div>
                         <div class="ic-body">@Model.SideEffects</div>
                     </div>
                 }
                 @if (!string.IsNullOrEmpty(Model.Contraindications))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(255,71,87,.15); color:#ff4757">
                                 <i class="fa-solid fa-ban"></i>
@@ -273,7 +320,7 @@
                 }
                 @if (!string.IsNullOrEmpty(Model.KeyInteractions))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(139,92,246,.15); color:#a78bfa">
                                 <i class="fa-solid fa-flask-vial"></i>
@@ -285,7 +332,7 @@
                 }
                 @if (!string.IsNullOrEmpty(Model.DosageNotes))
                 {
-                    <div class="info-card">
+                    <div class="info-card" data-speech-card>
                         <div class="ic-header">
                             <div class="ic-icon" style="background:rgba(16,185,129,.15); color:#34d399">
                                 <i class="fa-solid fa-scale-balanced"></i>
@@ -309,6 +356,30 @@
                 </a>
             </div>
 
+        }
+
+        @if (ViewData["ViewingDrugInquiry"] is true && Model != null)
+        {
+            <p class="small mt-3">نتيجة محفوظة بتاريخ @Model.EvaluatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd/MM/yyyy HH:mm").</p>
+        }
+
+        @if (User.IsInRole("Patient") && Model?.QueryName is { Length: >= 2 and <= 100 } searchedDrug)
+        {
+            <section class="dp-embedded-chat" data-ai-chat="drug" data-drug-name="@searchedDrug"
+                     data-page-key="Home/DrugInfo" aria-labelledby="drug-chat-title">
+                <div class="dp-embedded-chat-head">
+                    <span class="dp-embedded-chat-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
+                    <h3 id="drug-chat-title">استفسر عن هذا الدواء</h3>
+                </div>
+                <div class="dp-chat-messages" role="log" aria-label="محادثة الدواء">
+                    <div class="dp-chat-message ai">اسأل عن <bdi>@searchedDrug</bdi></div>
+                </div>
+                <form class="dp-chat-form">
+                    <label for="drug-chat-question" class="visually-hidden">سؤالك عن الدواء</label>
+                    <textarea id="drug-chat-question" rows="1" maxlength="600" required placeholder="اكتب سؤالك هنا…"></textarea>
+                    <button type="submit" aria-label="إرسال"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+                </form>
+            </section>
         }
 
         <div style="margin-top:20px; padding:10px 14px; background:rgba(255,255,255,.03); border-radius:10px; color:rgba(255,255,255,.3); font-size:.76rem; display:flex; align-items:flex-start; gap:7px">

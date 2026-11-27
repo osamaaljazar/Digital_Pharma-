@@ -138,8 +138,8 @@
         border: 1px solid rgba(255,165,2,0.25);
     }
     .alert-card.patient {
-        background: rgba(13,110,253,0.08);
-        border: 1px solid rgba(13,110,253,0.2);
+        background: rgba(40,181,166,0.08);
+        border: 1px solid rgba(40,181,166,0.2);
     }
     .alert-card.alternative {
         background: rgba(0,201,167,0.08);
@@ -193,8 +193,8 @@
         font-size: 0.88rem; line-height: 1.6;
     }
     .chat-msg.user-msg {
-        background: rgba(13,110,253,0.15);
-        border: 1px solid rgba(13,110,253,0.2);
+        background: rgba(40,181,166,0.15);
+        border: 1px solid rgba(40,181,166,0.2);
         color: #93c5fd; text-align: right; margin-right: 20%;
     }
     .chat-msg.ai-msg {
@@ -218,7 +218,7 @@
     .chat-input-row input::placeholder { color: rgba(255,255,255,0.3); }
     .btn-chat-send {
         padding: 12px 20px;
-        background: linear-gradient(135deg, #00c9a7, #0d6efd);
+        background: var(--dp-action-gradient);
         border: none; border-radius: 10px;
         color: white; font-family: 'Tajawal', sans-serif;
         font-size: 0.9rem; font-weight: 600;
@@ -243,7 +243,7 @@
     }
     .btn-action.back:hover { background: rgba(255,255,255,0.12); color: white; }
     .btn-action.history {
-        background: linear-gradient(135deg, rgba(0,201,167,0.2), rgba(13,110,253,0.2));
+        background: linear-gradient(135deg, rgba(0,201,167,0.2), rgba(40,181,166,0.2));
         border-color: rgba(0,201,167,0.3); color: #00c9a7;
     }
     .btn-action.history:hover { background: rgba(0,201,167,0.25); color: #00c9a7; }
@@ -334,7 +334,7 @@
         </div>
 
         <!-- Severity Result Card -->
-        <div class="severity-card" style="background:@sevBg; border-color:@sevColor">
+        <div class="severity-card" data-speech-card style="background:@sevBg; border-color:@sevColor">
             <div class="sev-icon-wrap" style="background:@(sevColor)22; color:@sevColor">
                 <i class="fa-solid @sevIcon"></i>
             </div>
@@ -344,7 +344,7 @@
                     @sevLabel
                 </div>
                 <div class="sev-title" style="color:@sevColor">
-                    @(Model.InteractionFound ? "تم اكتشاف تداخل دوائي" : "لم يُكتشف تداخل خطير")
+                    @(Model.InteractionFound ? "تم اكتشاف تداخل دوائي" : sev == "unknown" ? "تعذّر تحديد نتيجة التداخل" : "لم يُكتشف تداخل خطير")
                 </div>
                 <div class="sev-summary">@Model.AnalysisMessage</div>
             </div>
@@ -356,7 +356,7 @@
             <div class="analysis-grid">
                 @if (!string.IsNullOrEmpty(Model.AiDetails))
                 {
-                    <div class="analysis-card">
+                    <div class="analysis-card" data-speech-card>
                         <div class="ac-header">
                             <div class="ac-icon" style="background:rgba(99,179,237,0.15); color:#63b3ed">
                                 <i class="fa-solid fa-microscope"></i>
@@ -368,7 +368,7 @@
                 }
                 @if (!string.IsNullOrEmpty(Model.AiRecommendation))
                 {
-                    <div class="analysis-card">
+                    <div class="analysis-card" data-speech-card>
                         <div class="ac-header">
                             <div class="ac-icon" style="background:rgba(0,201,167,0.15); color:#00c9a7">
                                 <i class="fa-solid fa-clipboard-check"></i>
@@ -384,7 +384,7 @@
         <!-- Saved Med Conflicts -->
         @if (!string.IsNullOrEmpty(Model.AiSavedMedConflicts))
         {
-            <div class="alert-card conflict">
+            <div class="alert-card conflict" data-speech-card>
                 <i class="fa-solid fa-triangle-exclamation ac2-icon" style="color:#ffa502"></i>
                 <div>
                     <div class="ac2-label">⚠️ تعارض مع أدويتك المحفوظة</div>
@@ -396,7 +396,7 @@
         <!-- Patient-specific notes -->
         @if (!string.IsNullOrEmpty(Model.AiPatientNotes))
         {
-            <div class="alert-card patient">
+            <div class="alert-card patient" data-speech-card>
                 <i class="fa-solid fa-user-shield ac2-icon" style="color:#60a5fa"></i>
                 <div>
                     <div class="ac2-label">ملاحظات خاصة بحالتك الصحية</div>
@@ -408,7 +408,7 @@
         <!-- Safe Alternatives -->
         @if (!string.IsNullOrEmpty(Model.AiSafeAlternatives))
         {
-            <div class="alert-card alternative">
+            <div class="alert-card alternative" data-speech-card>
                 <i class="fa-solid fa-lightbulb ac2-icon" style="color:#00c9a7"></i>
                 <div>
                     <div class="ac2-label">البديل الآمن المقترح</div>

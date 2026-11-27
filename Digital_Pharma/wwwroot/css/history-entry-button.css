@@ -1,0 +1,26 @@
+.btn.history-entry-button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    min-height:44px;
+    border:1px solid #526980;
+    border-radius:999px;
+    background:#1b2b40;
+    color:#e7f0f7;
+    transition:background-color .25s ease, border-color .25s ease, color .25s ease, box-shadow .25s ease;
+}
+.btn.history-entry-button:is(:hover, :focus-visible, :active) {
+    background:#23434d;
+    color:#f2fbfa;
+    border-color:#688a91;
+    border-bottom-color:#86d7c9;
+    box-shadow:0 7px 13px -7px rgba(103,222,201,.6);
+}
+.btn.history-entry-button:focus-visible {
+    outline:2px solid #91e6d9;
+    outline-offset:3px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .btn.history-entry-button { transition:none; }
+}

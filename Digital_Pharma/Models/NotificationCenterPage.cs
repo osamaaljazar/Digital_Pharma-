@@ -1,6 +1,11 @@
 namespace Digital_Pharma.Models;
 
-public sealed record SystemNotification(string Kind,string Title,string Message,string ActionController,string Action,string Priority);
+public sealed record SystemNotification(string Kind,string Title,string Message,string ActionController,string Action,string Priority)
+{
+    public DoseNotification? Dose { get; init; }
+}
+
+public sealed record DoseNotification(int MedicationId, DateTime Day, string Time, string Version);
 
 public sealed class NotificationCenterPage
 {

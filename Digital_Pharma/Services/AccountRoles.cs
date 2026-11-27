@@ -20,6 +20,7 @@ public static class AccountRoles
             SessionVersion = user.SessionVersion,
             IsAdmin = user.IsAdmin,
             IsDoctorApplicant = user.IsDoctorApplicant,
+            RequiresAccountCompletion = user.RequiresAccountCompletion,
             ProfileCompleted = user.ProfileCompleted
         });
     public static async Task<ClaimsPrincipal> PrincipalAsync(User user, PharmaDbContext db)
@@ -34,7 +35,8 @@ public static class AccountRoles
         return new ClaimsPrincipal(new ClaimsIdentity(new[] {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.UserName), new Claim(ClaimTypes.Role, role),
-            new Claim("session_version", user.SessionVersion.ToString())
+            new Claim("session_version", user.SessionVersion.ToString()),
+            new Claim("account_completion", user.RequiresAccountCompletion ? "required" : "complete")
         }, CookieAuthenticationDefaults.AuthenticationScheme));
     }
 }

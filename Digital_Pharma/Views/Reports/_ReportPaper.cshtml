@@ -1,0 +1,25 @@
+@using System.Globalization
+@model Digital_Pharma.Models.VisitReportPage
+@{ var local = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(Model.GeneratedAt, "Jordan Standard Time"); }
+@functions {
+ string Times(VisitReportMedication medication)
+ {
+  if (medication.ScheduleKind == "as_needed") return "عند الحاجة";
+  var times = MedicationCardInput.Times(medication.DailyTimes);
+  if (medication.ScheduleKind != "daily" || times.Length == 0) return "غير محدد";
+  return string.Join("، ", times.Select(time =>
+   TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var slot)
+    ? slot.ToString("h:mm tt", CultureInfo.InvariantCulture) : time));
+ }
+}
+<main class="report-shell"><article class="report-paper">
+ <header class="report-head"><div><h1 class="h3 mb-1">تقرير زيارة الطبيب</h1><strong>Digital Pharma</strong></div><div><div><strong>تاريخ الإعداد:</strong> @local.ToString("dd/MM/yyyy - h:mm tt", CultureInfo.InvariantCulture)</div><div><strong>رقم التقرير:</strong> DP-@Model.PatientId-@Model.GeneratedAt.ToUnixTimeSeconds()</div></div></header>
+ @if(Model.Options.IncludeProfile){<section class="report-section" data-speech-card><h2>البيانات الأساسية</h2><div class="report-grid"><div><strong>الاسم:</strong> @Model.PatientName</div><div><strong>العمر:</strong> @Model.PatientAge سنة</div><div><strong>الجنس:</strong> @(Model.PatientGender=="female"?"أنثى":Model.PatientGender=="male"?"ذكر":"غير محدد")</div><div><strong>الطبيب المتابع:</strong> @(Model.DoctorName??"لا يوجد ربط فعّال")</div></div></section>}
+ @if(!string.IsNullOrWhiteSpace(Model.Options.VisitNote)){<section class="report-section report-note" data-speech-card><strong>موضوع يرغب المريض بمناقشته:</strong><div>@Model.Options.VisitNote</div></section>}
+ @if(Model.Options.IncludeConditions){<section class="report-section" data-speech-card><h2>الحالات الصحية المسجلة</h2>@if(Model.Conditions.Count==0){<p>لا توجد حالات مسجلة.</p>}else{<ul class="report-list">@foreach(var x in Model.Conditions){<li>@x</li>}</ul>}</section>}
+ @if(Model.Options.IncludeAllergies){<section class="report-section" data-speech-card><h2>الحساسيات المسجلة</h2>@if(Model.Allergies.Count==0){<p>لا توجد حساسيات مسجلة.</p>}else{<table class="report-table"><thead><tr><th>الدواء أو المادة</th><th>الأعراض</th><th>شدة الأعراض</th></tr></thead><tbody>@foreach(var x in Model.Allergies){<tr><td>@x.Name</td><td>@x.Reaction</td><td>@(x.ReportedSeverity=="severe"?"شديدة":x.ReportedSeverity=="mild"?"خفيفة":x.ReportedSeverity=="moderate"?"متوسطة":"غير محددة")</td></tr>}</tbody></table>}</section>}
+ @if(Model.Options.IncludeMedications){<section class="report-section" data-speech-card><h2>الأدوية الحالية</h2>@if(Model.Medications.Count==0){<p>لا توجد أدوية حالية.</p>}else{<table class="report-table"><thead><tr><th>الدواء</th><th>الجرعة</th><th>المواعيد</th><th>التعليمات</th></tr></thead><tbody>@foreach(var x in Model.Medications){<tr><td>@x.DrugName</td><td>@(x.DoseAmount?.ToString("0.###")??"—") @x.DoseUnit</td><td><bdi>@Times(x)</bdi></td><td>@(x.Instructions??"—")</td></tr>}</tbody></table>}</section>}
+ @if(Model.Options.IncludeDoseSummary){var total=Model.TakenLast30Days+Model.SkippedLast30Days;<section class="report-section" data-speech-card><h2>ملخص الجرعات المسجلة — آخر 30 يوماً</h2><dl class="report-dose-summary"><div><dt>تم تناولها</dt><dd>@Model.TakenLast30Days</dd></div><div><dt>تم تخطيها</dt><dd>@Model.SkippedLast30Days</dd></div><div><dt>نسبة الالتزام من المسجل</dt><dd>@(total==0?"لا توجد بيانات":$"{Math.Round(Model.TakenLast30Days*100m/total)}%")</dd></div></dl></section>}
+ @if(Model.Options.IncludeRecentChecks){<section class="report-section" data-speech-card><h2>آخر فحوص التداخلات</h2>@if(Model.RecentChecks.Count==0){<p>لا توجد فحوص محفوظة.</p>}else{<table class="report-table"><thead><tr><th>الدواءان</th><th>الخطورة</th><th>التاريخ</th></tr></thead><tbody>@foreach(var x in Model.RecentChecks){<tr><td>@x.Drug1Name — @x.Drug2Name</td><td>@(x.Severity??"غير محددة")</td><td>@x.Date</td></tr>}</tbody></table>}</section>}
+ <p class="report-disclaimer">هذا التقرير يلخص المعلومات التي أدخلها المستخدم ونتائج إرشادية محفوظة. لا يمثل وصفة أو تشخيصاً، ويجب أن يراجعه الطبيب أو الصيدلي قبل اتخاذ قرار علاجي.</p>
+</article></main>

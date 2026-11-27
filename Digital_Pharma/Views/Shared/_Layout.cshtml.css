@@ -8,19 +8,19 @@ a.navbar-brand {
 }
 
 a {
-  color: #0077cc;
+  color: var(--dp-link);
 }
 
 .btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+  color: var(--dp-accent-ink);
+  background-color: var(--dp-accent);
+  border-color: var(--dp-accent);
 }
 
 .nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+  color: var(--dp-accent-ink);
+  background-color: var(--dp-accent);
+  border-color: var(--dp-accent);
 }
 
 .border-top {
