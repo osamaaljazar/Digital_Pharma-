@@ -17,10 +17,12 @@ public sealed class VisitReportPdf(IConfiguration configuration, IWebHostEnviron
 
     private async Task<byte[]?> RenderAsync(string html, CancellationToken cancellationToken)
     {
-        var browser = FindBrowser();
-        if (browser is null)
+        var weasyPrint = configuration["VisitReports:WeasyPrintPath"];
+        var useWeasyPrint = !string.IsNullOrWhiteSpace(weasyPrint);
+        var renderer = useWeasyPrint ? weasyPrint : FindBrowser();
+        if (renderer is null || !File.Exists(renderer))
         {
-            logger.LogWarning("No Chromium browser is available for PDF reports.");
+            logger.LogWarning("No PDF renderer is available for visit reports.");
             return null;
         }
 
@@ -33,20 +35,28 @@ public sealed class VisitReportPdf(IConfiguration configuration, IWebHostEnviron
                 Path.Combine(directory.FullName, "visit-report.css"));
             await File.WriteAllTextAsync(input, html, cancellationToken);
 
-            var start = new ProcessStartInfo(browser)
+            var start = new ProcessStartInfo(renderer)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };
-            start.ArgumentList.Add("--headless");
-            start.ArgumentList.Add("--disable-background-networking");
-            start.ArgumentList.Add("--no-first-run");
-            start.ArgumentList.Add("--no-pdf-header-footer");
-            start.ArgumentList.Add("--user-data-dir=" + Path.Combine(directory.FullName, "profile"));
-            start.ArgumentList.Add("--print-to-pdf=" + output);
-            start.ArgumentList.Add(new Uri(input).AbsoluteUri);
+            if (useWeasyPrint)
+            {
+                start.ArgumentList.Add(input);
+                start.ArgumentList.Add(output);
+            }
+            else
+            {
+                start.ArgumentList.Add("--headless");
+                start.ArgumentList.Add("--disable-background-networking");
+                start.ArgumentList.Add("--no-first-run");
+                start.ArgumentList.Add("--no-pdf-header-footer");
+                start.ArgumentList.Add("--user-data-dir=" + Path.Combine(directory.FullName, "profile"));
+                start.ArgumentList.Add("--print-to-pdf=" + output);
+                start.ArgumentList.Add(new Uri(input).AbsoluteUri);
+            }
 
             using var process = Process.Start(start);
             if (process is null) return null;
