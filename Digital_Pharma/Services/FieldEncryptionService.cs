@@ -29,9 +29,12 @@ public sealed class FieldEncryptionService(IDataProtectionProvider provider)
         }
         catch (CryptographicException exception)
         {
-            throw new InvalidOperationException(
+            throw new ProtectedDataUnavailableException(
                 "A protected database value could not be decrypted. Verify the Data Protection key ring; do not overwrite the value.",
                 exception);
         }
     }
 }
+
+public sealed class ProtectedDataUnavailableException(string message, Exception innerException)
+    : InvalidOperationException(message, innerException);

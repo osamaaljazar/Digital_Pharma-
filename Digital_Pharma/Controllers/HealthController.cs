@@ -4,6 +4,7 @@ using Digital_Pharma.Models;
 using Digital_Pharma.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace DigitalPharma.MVC.Controllers;
@@ -11,6 +12,17 @@ namespace DigitalPharma.MVC.Controllers;
 [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
 public sealed class HealthController(PharmaDbContext db,HealthPageService pages, IDrugLabelClient labels, GeminiAiService ai):Controller {
  private int UserId=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+ public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next) {
+  var result=await next();
+  if(result.Exception is not ProtectedDataUnavailableException error ||
+   context.RouteData.Values["action"] as string is not (nameof(Index) or nameof(Review))) return;
+
+  HttpContext.RequestServices.GetRequiredService<ILogger<HealthController>>()
+   .LogWarning(error,"Protected health data could not be loaded for request {RequestId}.",HttpContext.TraceIdentifier);
+  result.ExceptionHandled=true;
+  Response.StatusCode=StatusCodes.Status503ServiceUnavailable;
+  result.Result=View("Unavailable");
+ }
  [HttpGet] public async Task<IActionResult> Index()=>View(await pages.LoadAsync(UserId));
  [HttpGet] public async Task<IActionResult> Review()=>View((await pages.LoadAsync(UserId)).Review);
  [HttpPost] public async Task<IActionResult> Save([Bind(Prefix="Profile")] HealthProfileInput input) {
