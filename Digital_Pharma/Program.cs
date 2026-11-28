@@ -18,6 +18,11 @@ var dataProtection = builder.Services.AddDataProtection()
 var configuredKeyPath = builder.Configuration["DataProtection:KeyPath"];
 var blobUri = builder.Configuration["DataProtection:BlobUri"];
 var vaultKeyUri = builder.Configuration["DataProtection:VaultKeyUri"];
+if (builder.Environment.IsProduction() &&
+    !string.IsNullOrWhiteSpace(builder.Configuration["CONTAINER_APP_NAME"]) &&
+    (string.IsNullOrWhiteSpace(blobUri) || string.IsNullOrWhiteSpace(vaultKeyUri)))
+    throw new InvalidOperationException("Azure Container Apps production requires a persistent Blob Storage and Key Vault key ring.");
+
 if (!string.IsNullOrWhiteSpace(blobUri) || !string.IsNullOrWhiteSpace(vaultKeyUri))
 {
     if (!Uri.TryCreate(blobUri, UriKind.Absolute, out var blob) || blob.Scheme != Uri.UriSchemeHttps ||
