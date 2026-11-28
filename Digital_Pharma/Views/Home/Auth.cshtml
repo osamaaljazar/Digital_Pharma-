@@ -26,8 +26,8 @@
         .field-group select { display:block; width:100%; padding:12px 14px; border-radius:10px; border:1px solid #61728c; background:#263449; color:#fff; font:inherit; }
         .field-group select:focus { outline:3px solid #2dd4bf; outline-offset:2px; }
         @@supports (appearance: base-select) and selector(::picker(select)) {
-            #accountType { display: flex; align-items: center; gap: .75rem; }
-            #accountType::picker-icon { margin-inline-start: auto; }
+            .field-group select { display: flex; align-items: center; gap: .75rem; }
+            .field-group select::picker-icon { margin-inline-start: auto; }
         }
         .field-group small { display:block; color:#bac8da; line-height:1.7; margin-top:8px; }
         /* Static bg orbs — no animation for performance */
