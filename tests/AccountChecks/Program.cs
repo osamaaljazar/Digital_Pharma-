@@ -369,7 +369,10 @@ try
     Check(interactionResultView.Contains("@if (isCritical)") && interactionResultView.Contains("critical-overlay") && interactionResultView.Contains("تحذير: خطر شديد"),"Serious interaction result restores the red danger overlay");
     var drugInfoController=await File.ReadAllTextAsync(Path.Combine(project,"Controllers/HomeController.cs"));
     Check(drugInfoController.Contains("name.Length is < 2 or > 100") && drugInfoController.IndexOf("name.Length is < 2 or > 100",StringComparison.Ordinal)<drugInfoController.IndexOf("var aiTask =",StringComparison.Ordinal),"Drug information lookup validates bounded names before external calls");
-    Check(drugInfoController.Contains("LoadClinicalContextAsync(userId.Value, user)") && drugInfoController.Contains("Task.WhenAll(aiTask, fdaTask)"),"Drug information combines structured patient context with parallel AI and FDA lookups");
+    Check(drugInfoController.Contains("LoadClinicalInputsAsync(userId.Value)") &&
+        drugInfoController.Contains("LoadClinicalContextAsync(userId, user)") &&
+        drugInfoController.Contains("Task.WhenAll(aiTask, fdaTask)"),
+        "Drug information combines structured patient context with parallel AI and FDA lookups");
     if (args.Contains("--verify-azure-speech"))
     {
         using var speechRequest = new HttpRequestMessage(HttpMethod.Post, "/Reading/Speak");
