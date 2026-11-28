@@ -2,6 +2,7 @@ using DB.DBB;
 using Azure.Identity;
 using Digital_Pharma.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -14,8 +15,10 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+const string defaultProtectionApplication = "DigitalPharma.FieldEncryption.v1";
+var protectionApplication = builder.Configuration["DataProtection:ApplicationName"] ?? defaultProtectionApplication;
 var dataProtection = builder.Services.AddDataProtection()
-    .SetApplicationName("DigitalPharma.FieldEncryption.v1");
+    .SetApplicationName(protectionApplication);
 var configuredKeyPath = builder.Configuration["DataProtection:KeyPath"];
 var blobUri = builder.Configuration["DataProtection:BlobUri"];
 var vaultKeyUri = builder.Configuration["DataProtection:VaultKeyUri"];
@@ -135,9 +138,22 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // DbContext
+var connectionString = builder.Configuration.GetConnectionString("DigitalPharmaDB");
+var databaseName = builder.Configuration["Database:NameOverride"];
+if (!string.IsNullOrWhiteSpace(databaseName))
+{
+    var connection = new SqlConnectionStringBuilder(connectionString);
+    if (string.IsNullOrWhiteSpace(connection.DataSource) ||
+        string.Equals(connection.InitialCatalog, databaseName, StringComparison.OrdinalIgnoreCase) ||
+        string.IsNullOrWhiteSpace(blobUri) || string.IsNullOrWhiteSpace(protectionApplication) ||
+        protectionApplication == defaultProtectionApplication)
+        throw new InvalidOperationException("A fresh database requires a different catalog and an isolated persistent Data Protection application.");
+    connection.InitialCatalog = databaseName;
+    connectionString = connection.ConnectionString;
+}
 builder.Services.AddDbContext<PharmaDbContext>(options =>
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DigitalPharmaDB"),
+        connectionString,
         sql => sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null)
     ));
 
