@@ -26,7 +26,11 @@ if (!string.IsNullOrWhiteSpace(blobUri) || !string.IsNullOrWhiteSpace(vaultKeyUr
         !string.IsNullOrEmpty(blob.Query) || !string.IsNullOrEmpty(vaultKey.Query))
         throw new InvalidOperationException("Configure an HTTPS key-ring blob URI and a versionless HTTPS Key Vault key URI.");
 
-    var credential = new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
+    var identityClientId = builder.Configuration["DataProtection:ManagedIdentityClientId"];
+    var identity = string.IsNullOrWhiteSpace(identityClientId)
+        ? ManagedIdentityId.SystemAssigned
+        : ManagedIdentityId.FromUserAssignedClientId(identityClientId);
+    var credential = new ManagedIdentityCredential(identity);
     dataProtection.PersistKeysToAzureBlobStorage(blob, credential)
         .ProtectKeysWithAzureKeyVault(vaultKey, credential);
 }
