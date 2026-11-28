@@ -251,13 +251,13 @@
                     <div class="ir-value">@Model?.Email</div>
                 </div>
             </div>
-            @if (!string.IsNullOrEmpty(Model?.PhoneNumber))
+            @if (!string.IsNullOrEmpty(Model?.PhoneNumber) || ViewData["AccountPhoneUnavailable"] is true)
             {
                 <div class="info-row">
                     <div class="ir-icon"><i class="fa-solid fa-phone"></i></div>
                     <div>
                         <div class="ir-label">رقم الجوال</div>
-                        <div class="ir-value">@Model.PhoneNumber</div>
+                        <div class="ir-value">@(Model?.PhoneNumber ?? "تعذّر تحميل الرقم المحفوظ")</div>
                     </div>
                 </div>
             }

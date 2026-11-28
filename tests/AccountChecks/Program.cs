@@ -270,6 +270,23 @@ try
     Check((await alice.GetAsync("/")).Headers.Location?.OriginalString == "/Health/Index",
         "Signed-in patients land on Health from the site root");
     Check((await alice.GetAsync("/Home/Account")).IsSuccessStatusCode, "Signed-in account page renders");
+    var accountForKeyLoss = await database.Users.AsNoTracking().SingleAsync();
+    var savedPhone = accountForKeyLoss.PhoneNumber is { } phone ? fieldEncryption.Encrypt(phone) : null;
+    var phoneWithoutKey = new FieldEncryptionService(new EphemeralDataProtectionProvider()).Encrypt("synthetic phone");
+    await database.Database.ExecuteSqlInterpolatedAsync(
+        $"UPDATE [Users] SET [PhoneNumber] = {phoneWithoutKey} WHERE [Id] = {accountForKeyLoss.Id}");
+    try
+    {
+        Check(WebUtility.HtmlDecode(await alice.GetStringAsync("/Home/Account")).Contains("تعذّر تحميل الرقم المحفوظ"),
+            "An unavailable phone key does not prevent the account page from rendering");
+        Check((await alice.GetAsync("/Home/Settings")).IsSuccessStatusCode, "Account settings render with an unavailable phone key");
+        Check((await alice.GetAsync("/Health/Index")).IsSuccessStatusCode, "Health does not read an unrelated encrypted phone number");
+    }
+    finally
+    {
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [Users] SET [PhoneNumber] = {savedPhone} WHERE [Id] = {accountForKeyLoss.Id}");
+    }
     await Post(anonymous, "/Home/SignUp", Signup("Alice@EXAMPLE.test"));
     Check(await database.Users.CountAsync() == 1, "Duplicate email rejected ignoring case");
     using var bob = Client();

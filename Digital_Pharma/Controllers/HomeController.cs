@@ -527,14 +527,7 @@ namespace DigitalPharma.MVC.Controllers
                 return View("Index");
             }
 
-            var user = await _context.Users.FindAsync(userId.Value);
-
-            // Load saved medications
-            var savedMeds = await _context.UserMedications
-                .Where(m => m.UserId == userId && !m.IsStopped)
-                .Select(m => m.DrugName)
-                .ToListAsync();
-            var clinicalContext=await LoadClinicalContextAsync(userId.Value,user);
+            var (user, savedMeds, clinicalContext) = await LoadClinicalInputsAsync(userId.Value);
 
             var task1 = _fdaService.GetDrugDataAsync(drugName1);
             var task2 = _fdaService.GetDrugDataAsync(drugName2);
@@ -564,7 +557,7 @@ namespace DigitalPharma.MVC.Controllers
                 clinicalContext, user?.IsPregnant,
                 fdaInfo1, fdaInfo2,
                 savedMeds.Count > 0 ? savedMeds : null);
-            var evidence=InteractionEvidence.Assess(aiResult,drug1,drug2);
+            var evidence=WithClinicalAvailability(InteractionEvidence.Assess(aiResult,drug1,drug2));
             var evaluatedAt=DateTimeOffset.UtcNow;
             var summary=string.IsNullOrWhiteSpace(aiResult.Summary)?evidence.Note:aiResult.Summary;
 
@@ -637,10 +630,8 @@ namespace DigitalPharma.MVC.Controllers
                 return RedirectToAction("Index");
             }
 
-            var user = await _context.Users.FindAsync(userId.Value);
+            var (user, savedMeds, clinicalContext) = await LoadClinicalInputsAsync(userId.Value);
             var vm = new MultiDrugCheckViewModel { DrugNames = drugs };
-            var savedMeds=await _context.UserMedications.Where(m=>m.UserId==userId && !m.IsStopped).Select(m=>m.DrugName).ToListAsync();
-            var clinicalContext=await LoadClinicalContextAsync(userId.Value,user);
             var lookups=await Task.WhenAll(drugs.Select(async d=>(Name:d,Result:(await _fdaService.GetDrugDataAsync(d))?.Results?.FirstOrDefault())));
             var labels=lookups.ToDictionary(x=>x.Name,x=>x.Result,StringComparer.OrdinalIgnoreCase);
 
@@ -664,7 +655,7 @@ namespace DigitalPharma.MVC.Controllers
                         user?.Gender, user?.Age,
                         clinicalContext, user?.IsPregnant,
                         fi1, fi2,savedMeds.Count>0?savedMeds:null);
-                    var evidence=InteractionEvidence.Assess(ai,r1,r2);
+                    var evidence=WithClinicalAvailability(InteractionEvidence.Assess(ai,r1,r2));
 
                     vm.Results.Add(new DrugPairResult
                     {
@@ -734,7 +725,9 @@ namespace DigitalPharma.MVC.Controllers
                     .Select(inquiry => inquiry.ResultJson).SingleOrDefaultAsync(HttpContext.RequestAborted);
                 if (snapshot == null) return NotFound();
                 ViewData["ViewingDrugInquiry"] = true;
-                return View(JsonSerializer.Deserialize<DrugInfoResult>(snapshot));
+                var storedResult = JsonSerializer.Deserialize<DrugInfoResult>(snapshot);
+                ViewData["ClinicalDataUnavailable"] = storedResult?.ClinicalDataUnavailable == true;
+                return View(storedResult);
             }
 
             if (string.IsNullOrWhiteSpace(name))
@@ -744,14 +737,7 @@ namespace DigitalPharma.MVC.Controllers
             if (name.Length is < 2 or > 100)
                 return View(new DrugInfoResult { QueryName = name, Success = false, ErrorMessage = "يجب أن يكون اسم الدواء بين حرفين و100 حرف." });
 
-            var user = await _context.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId.Value);
-            var savedMeds = await _context.UserMedications
-                .AsNoTracking()
-                .Where(m => m.UserId == userId.Value && !m.IsStopped)
-                .Select(m => m.DrugName)
-                .ToListAsync();
-
-            var clinicalContext = await LoadClinicalContextAsync(userId.Value, user);
+            var (user, savedMeds, clinicalContext) = await LoadClinicalInputsAsync(userId.Value);
             var aiTask = _claudeService.GetDrugInfoAsync(name, clinicalContext + " | " + BuildPatientSnapshot(user), savedMeds);
             var fdaTask = _fdaService.GetDrugDataAsync(name);
             await Task.WhenAll(aiTask, fdaTask);
@@ -823,6 +809,14 @@ namespace DigitalPharma.MVC.Controllers
                 "partial" => "المعلومات جزئية ولا تكفي للحكم على الأمان أو نفي التداخلات.",
                 _ => "تعذر التحقق حالياً؛ لا تستخدم غياب النتيجة لاتخاذ قرار علاجي."
             };
+            if (ViewData["ClinicalDataUnavailable"] is true)
+            {
+                result.ClinicalDataUnavailable = true;
+                result.SavedMedConflicts = string.Empty;
+                result.ConditionWarnings = string.Empty;
+                if (result.EvidenceStatus == "complete") result.EvidenceStatus = "partial";
+                result.EvidenceNote = ClinicalUnavailableNotice + " " + result.EvidenceNote;
+            }
             if (!result.Success)
                 result.ErrorMessage = "تعذر الحصول على معلومات موثوقة حالياً. حاول لاحقاً أو استشر صيدلانياً.";
 
@@ -1042,7 +1036,9 @@ namespace DigitalPharma.MVC.Controllers
 
             if (request.IncludeHealth)
             {
-                var user = await _context.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId.Value);
+                var user = await _context.Users.AsNoTracking().Where(u => u.Id == userId.Value)
+                    .Select(u => new User { DateOfBirth = u.DateOfBirth, Gender = u.Gender, IsPregnant = u.IsPregnant })
+                    .SingleOrDefaultAsync();
                 if (user != null)
                 {
                     var medications = await _context.UserMedications.AsNoTracking()
@@ -1181,16 +1177,17 @@ namespace DigitalPharma.MVC.Controllers
             var userId = CurrentUserId;
             if (userId == null) return RedirectToAction("Auth");
 
-            var user = await _context.Users.FindAsync(userId.Value);
+            var user = await AccountDisplayAsync(userId.Value);
             if (user == null) return RedirectToAction("Auth");
 
             var accountSearches=await _context.Searches.AsNoTracking().Where(s=>s.UserId==userId).Select(s=>new{s.Id,s.CheckGroupId,s.Severity}).ToListAsync();
             var accountGroups=accountSearches.GroupBy(s=>s.CheckGroupId.HasValue?$"group:{s.CheckGroupId}":$"legacy:{s.Id}").ToList();
             ViewBag.SearchCount=accountGroups.Count;
             ViewBag.DangerCount=accountGroups.Count(g=>g.Any(s=>s.Severity is "serious" or "critical"));
-            var activeMeds=await _context.UserMedications.AsNoTracking().Where(m=>m.UserId==userId && !m.IsStopped).ToListAsync();
-            ViewBag.MedCount=activeMeds.Count;
-            ViewBag.AlertCount=(await _patientAlerts.CurrentAsync(userId.Value)).Count;
+            var medications = _context.UserMedications.AsNoTracking().Where(m => m.UserId == userId && !m.IsStopped);
+            ViewBag.MedCount = await medications.CountAsync();
+            try { ViewBag.AlertCount = (await _patientAlerts.CurrentAsync(userId.Value)).Count; }
+            catch (ProtectedDataUnavailableException) { ViewBag.AlertCount = "غير متاح"; }
             var since=DateTime.Today.AddDays(-6);
             var doseStates=await _context.DoseRecords.AsNoTracking().Where(d=>d.UserId==userId && d.Day>=since).Select(d=>d.Status).ToListAsync();
             ViewBag.TakenCount=doseStates.Count(s=>s=="taken");
@@ -1199,9 +1196,16 @@ namespace DigitalPharma.MVC.Controllers
             var now=DoseSchedule.Now;
             var recorded=await _context.DoseRecords.AsNoTracking().Where(d=>d.UserId==userId&&d.Day==now.Date).Select(d=>new{d.MedicationId,d.Time}).ToListAsync();
             var recordedKeys=recorded.Select(d=>(d.MedicationId,d.Time)).ToHashSet();
-            ViewBag.NextDose=activeMeds.SelectMany(m=>DoseSchedule.Times(m).Select(t=>new{m.Id,m.DrugName,Time=t}))
+            try
+            {
+                var activeMeds = await medications.Select(m => new UserMedication
+                    { Id = m.Id, DrugName = m.DrugName, DailyTimes = m.DailyTimes, ScheduleKind = m.ScheduleKind,
+                        DoseAmount = m.DoseAmount, DoseUnit = m.DoseUnit }).ToListAsync();
+                ViewBag.NextDose=activeMeds.SelectMany(m=>DoseSchedule.Times(m).Select(t=>new{m.Id,m.DrugName,Time=t}))
                 .Where(x=>string.CompareOrdinal(x.Time,now.ToString("HH:mm"))>=0&&!recordedKeys.Contains((x.Id,x.Time)))
                 .OrderBy(x=>x.Time).Select(x=>$"{x.DrugName} · {x.Time}").FirstOrDefault();
+            }
+            catch (ProtectedDataUnavailableException) { ViewBag.NextDose = "غير متاحة"; }
 
             return View(user);
         }
@@ -1293,10 +1297,23 @@ namespace DigitalPharma.MVC.Controllers
         [HttpGet]
         public async Task<IActionResult> Settings()
         {
-            var user = await _context.Users.FindAsync(CurrentUserId);
+            var user = await AccountDisplayAsync(CurrentUserId);
             if (user == null) return RedirectToAction(nameof(Auth));
             ViewData["SettingsPhone"] = PhoneForSettings(user.PhoneNumber);
             return View(user);
+        }
+
+        private async Task<User?> AccountDisplayAsync(int? userId)
+        {
+            var account = _context.Users.AsNoTracking().Where(u => u.Id == userId);
+            var user = await account.Select(u => new User { UserName = u.UserName, Email = u.Email, Gender = u.Gender,
+                DateOfBirth = u.DateOfBirth, IsMarried = u.IsMarried, IsPregnant = u.IsPregnant,
+                HealthRowVersion = u.HealthRowVersion }).SingleOrDefaultAsync();
+            if (user == null) return null;
+
+            try { user.PhoneNumber = await account.Select(u => u.PhoneNumber).SingleOrDefaultAsync(); }
+            catch (ProtectedDataUnavailableException) { ViewData["AccountPhoneUnavailable"] = true; }
+            return user;
         }
 
         [HttpPost, EnableRateLimiting("accounts")]
@@ -1451,6 +1468,33 @@ namespace DigitalPharma.MVC.Controllers
 
         private static string OverallSeverity(IEnumerable<string?> values)
             => InteractionSeverity.Overall(values);
+
+        private const string ClinicalUnavailableNotice = "تعذّر تحميل الملف الصحي والأدوية المحفوظة. لم تُقيّم الملاءمة الشخصية أو التداخلات مع الأدوية المحفوظة.";
+
+        private InteractionEvidenceResult WithClinicalAvailability(InteractionEvidenceResult evidence)
+        {
+            if (ViewData["ClinicalDataUnavailable"] is not true) return evidence;
+            return evidence with { Status = evidence.IsComplete ? "partial" : evidence.Status,
+                Note = ClinicalUnavailableNotice + " " + evidence.Note };
+        }
+
+        private async Task<(User? User, List<string> SavedMedications, string Context)> LoadClinicalInputsAsync(int userId)
+        {
+            try
+            {
+                var user = await _context.Users.AsNoTracking().Where(u => u.Id == userId)
+                    .Select(u => new User { DateOfBirth = u.DateOfBirth, Gender = u.Gender,
+                        IsPregnant = u.IsPregnant, MedicalConditions = u.MedicalConditions }).SingleOrDefaultAsync();
+                var saved = await _context.UserMedications.AsNoTracking().Where(m => m.UserId == userId && !m.IsStopped)
+                    .Select(m => m.DrugName).ToListAsync();
+                return (user, saved, await LoadClinicalContextAsync(userId, user));
+            }
+            catch (ProtectedDataUnavailableException)
+            {
+                ViewData["ClinicalDataUnavailable"] = true;
+                return (null, [], "تعذّر تحميل الملف الصحي والأدوية المحفوظة. قدّم معلومات عامة فقط، واذكر أن الملاءمة الشخصية والتداخلات مع الأدوية المحفوظة لم تُقيّم.");
+            }
+        }
 
         private async Task<string> LoadClinicalContextAsync(int userId,User? user)
         {

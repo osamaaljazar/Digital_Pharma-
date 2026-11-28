@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.Diagnostics;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 
@@ -239,9 +240,27 @@ if (args.Contains("--grant-admin"))
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler(errorApp => errorApp.Run(context =>
-        Results.Problem(title: "تعذّر تحميل الصفحة", statusCode: StatusCodes.Status500InternalServerError,
-            extensions: new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier })
-            .ExecuteAsync(context)));
+    {
+        var legacyDataUnavailable = context.Features.Get<IExceptionHandlerFeature>()?.Error
+            is ProtectedDataUnavailableException;
+        var status = legacyDataUnavailable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status500InternalServerError;
+        var title = legacyDataUnavailable ? "تعذّر تحميل بعض السجلات المحفوظة" : "تعذّر تحميل الصفحة";
+        var reference = System.Net.WebUtility.HtmlEncode(context.TraceIdentifier);
+        var wantsHtml = context.Request.GetTypedHeaders().Accept?.Any(type => type.MediaType == "text/html" && type.Quality != 0) == true;
+        return (wantsHtml
+            ? Results.Content($"""
+                <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>{title} | Digital Pharma</title>
+                <body style="margin:0;padding:2rem;background:#141929;color:#f1f7ff;font:1rem system-ui,sans-serif">
+                <main style="max-width:36rem;margin:10vh auto;padding:2rem;border:1px solid #354861;border-radius:1.25rem;background:#172438">
+                <h1>{title}</h1><p>رقم الطلب <bdi>{reference}</bdi></p>
+                <a style="color:#8fe2dd" href="/Home/Account">العودة إلى حسابي</a></main></body></html>
+                """, "text/html; charset=utf-8", statusCode: status)
+            : Results.Problem(title: title, statusCode: status,
+                extensions: new Dictionary<string, object?> { ["requestId"] = context.TraceIdentifier }))
+            .ExecuteAsync(context);
+    }));
     app.UseHsts();
 }
 

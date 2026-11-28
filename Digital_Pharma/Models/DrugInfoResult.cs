@@ -20,6 +20,7 @@ namespace Digital_Pharma.Models
         public DateTimeOffset EvaluatedAt { get; set; } = DateTimeOffset.UtcNow;
         public bool AiAvailable           { get; set; }
         public bool FdaAvailable          { get; set; }
+        public bool ClinicalDataUnavailable { get; set; }
 
         public bool Success               { get; set; } = true;
         public string? ErrorMessage       { get; set; }

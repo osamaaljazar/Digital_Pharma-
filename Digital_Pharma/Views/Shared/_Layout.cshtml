@@ -227,6 +227,12 @@
                 </div>
             </div>
         }
+        @if (ViewData["ClinicalDataUnavailable"] is true)
+        {
+            <p class="alert alert-warning mx-auto mt-3" role="status" style="max-width: 72rem">
+                تعذّر تحميل الملف الصحي والأدوية المحفوظة. النتائج عامة، ولا تقيّم الملاءمة لحالتك أو التداخلات مع أدويتك المحفوظة.
+            </p>
+        }
         @RenderBody()
     </div>
 
