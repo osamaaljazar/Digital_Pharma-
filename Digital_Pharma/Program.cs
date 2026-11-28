@@ -1,10 +1,12 @@
 using DB.DBB;
+using Azure.Identity;
 using Digital_Pharma.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 
@@ -14,7 +16,21 @@ builder.Services.AddControllersWithViews();
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("DigitalPharma.FieldEncryption.v1");
 var configuredKeyPath = builder.Configuration["DataProtection:KeyPath"];
-if (!string.IsNullOrWhiteSpace(configuredKeyPath))
+var blobUri = builder.Configuration["DataProtection:BlobUri"];
+var vaultKeyUri = builder.Configuration["DataProtection:VaultKeyUri"];
+if (!string.IsNullOrWhiteSpace(blobUri) || !string.IsNullOrWhiteSpace(vaultKeyUri))
+{
+    if (!Uri.TryCreate(blobUri, UriKind.Absolute, out var blob) || blob.Scheme != Uri.UriSchemeHttps ||
+        !Uri.TryCreate(vaultKeyUri, UriKind.Absolute, out var vaultKey) || vaultKey.Scheme != Uri.UriSchemeHttps ||
+        vaultKey.Segments.Length != 3 || vaultKey.Segments[1] != "keys/" ||
+        !string.IsNullOrEmpty(blob.Query) || !string.IsNullOrEmpty(vaultKey.Query))
+        throw new InvalidOperationException("Configure an HTTPS key-ring blob URI and a versionless HTTPS Key Vault key URI.");
+
+    var credential = new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
+    dataProtection.PersistKeysToAzureBlobStorage(blob, credential)
+        .ProtectKeysWithAzureKeyVault(vaultKey, credential);
+}
+else if (!string.IsNullOrWhiteSpace(configuredKeyPath))
 {
     var keyDirectory = new DirectoryInfo(Path.GetFullPath(configuredKeyPath));
     keyDirectory.Create();
@@ -132,6 +148,20 @@ builder.Services.AddHttpClient<GeminiAiService>(client =>
 });
 
 var app = builder.Build();
+if (!string.IsNullOrWhiteSpace(blobUri))
+{
+    var requiredKey = builder.Configuration["DataProtection:RequiredKeyId"];
+    if (!string.IsNullOrWhiteSpace(requiredKey) &&
+        (!Guid.TryParse(requiredKey, out var requiredKeyId) ||
+         !app.Services.GetRequiredService<IKeyManager>().GetAllKeys().Any(key => key.KeyId == requiredKeyId && !key.IsRevoked)))
+        throw new InvalidOperationException("The persistent key ring does not contain the required production key.");
+
+    var protector = app.Services.GetRequiredService<IDataProtectionProvider>()
+        .CreateProtector("DigitalPharma.KeyRingStartupCheck.v1");
+    const string startupProbe = "key-ring-ready";
+    if (protector.Unprotect(protector.Protect(startupProbe)) != startupProbe)
+        throw new InvalidOperationException("The persistent Data Protection key ring is unavailable.");
+}
 if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
 {
     await using var scope = app.Services.CreateAsyncScope();
