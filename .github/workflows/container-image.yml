@@ -29,6 +29,8 @@ jobs:
         with:
           context: .
           push: true
+          build-args: |
+            RUNTIME_IMAGE=ghcr.io/osamaaljazar/digital-pharma:b6ef63e15c366f91749cd549d986ce1459492d23
           tags: |
             ghcr.io/osamaaljazar/digital-pharma:latest
             ghcr.io/osamaaljazar/digital-pharma:${{ github.sha }}

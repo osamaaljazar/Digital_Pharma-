@@ -1,3 +1,4 @@
+ARG RUNTIME_IMAGE=runtime
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
@@ -11,13 +12,18 @@ RUN dotnet publish "Digital_Pharma/Digital_Pharma.csproj" \
     --no-restore \
     /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
-WORKDIR /app
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=20 update --error-on=any \
     && apt-get install -y --no-install-recommends weasyprint fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
+
+FROM ${RUNTIME_IMAGE} AS final
+USER root
+WORKDIR /
+RUN rm -rf /app
+WORKDIR /app
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production \
