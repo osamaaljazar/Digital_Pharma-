@@ -9,7 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Digital Pharma – تسجيل الدخول</title>
+    <title>دوائي – تسجيل الدخول</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
@@ -51,9 +51,9 @@
         }
         /* Left hero panel */
         .hero-panel {
-            width: 45%; padding: 50px 40px;
+            width: 45%; padding: 40px;
             background: linear-gradient(160deg, rgba(0,201,167,0.25), rgba(40,181,166,0.2));
-            display: flex; flex-direction: column; justify-content: center;
+            display: flex; flex-direction: column; justify-content: flex-start;
             position: relative; overflow: hidden;
             border-end-start-radius: 23px;
         }
@@ -62,7 +62,7 @@
             background: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='1' fill='rgba(255,255,255,0.08)'/%3E%3C/svg%3E");
         }
         .hero-panel .logo {
-            display: flex; align-items: center; gap: 12px; margin-bottom: 50px;
+            display: flex; align-items: center; gap: 12px; margin-bottom: 18px;
         }
         .hero-panel .logo .ico {
             width: 50px; height: 50px;
@@ -72,10 +72,11 @@
             font-size: 1.4rem; color: white;
             box-shadow: 0 8px 20px rgba(0,201,167,0.4);
         }
-        .hero-panel .logo span { font-size: 1.4rem; font-weight: 800; color: white; }
-        .hero-panel h2 { font-size: 2rem; font-weight: 800; color: white; line-height: 1.3; margin-bottom: 16px; }
+        .hero-panel .logo span { font-size: 2.4rem; font-weight: 800; color: white; }
+        .hero-panel .hero-content { margin-block: auto; padding-block: 24px; }
+        .hero-panel h2 { font-size: clamp(1rem, 1.9vw, 1.5rem); font-weight: 800; color: white; line-height: 1.45; margin-bottom: 22px; }
         .hero-panel p  { color: rgba(255,255,255,0.65); font-size: 1rem; line-height: 1.7; margin-bottom: 30px; }
-        .hero-panel .features { display: flex; flex-direction: column; gap: 14px; }
+        .hero-panel .features { display: flex; flex-direction: column; gap: 12px; }
         .hero-panel .feature-item {
             display: flex; align-items: center; gap: 12px;
             color: rgba(255,255,255,0.8); font-size: 0.9rem;
@@ -171,6 +172,12 @@
             font-family: 'Tajawal', sans-serif; font-size: 0.95rem;
             transition: all 0.25s; outline: none;
         }
+        #tab-signup .subtitle { margin-block-end: 16px; }
+        #tab-signup .field-group { margin-block-end: 13px; }
+        #tab-signup .field-group label { margin-block-end: 5px; }
+        #tab-signup .field-group :is(input, select) { min-block-size: 52px; }
+        #tab-signup .field-group small { margin-block-start: 5px; }
+        #tab-signup .divider { margin-block: 12px 0; }
         .signup-pledge { display:flex; align-items:flex-start; gap:12px; margin-bottom:18px; line-height:1.65; cursor:pointer; }
         .signup-pledge input { flex:none; inline-size:22px; block-size:22px; margin:3px 0 0; accent-color:var(--dp-accent); }
         .field-group input::placeholder { color: rgba(255,255,255,0.3); }
@@ -208,7 +215,10 @@
         @@media (max-width: 700px) {
             .auth-wrapper { flex-direction: column; flex-wrap: nowrap; }
             .hero-panel { width: 100%; padding: 30px; }
-            .hero-panel .features { display: none; }
+            .hero-panel .hero-content { padding-block: 12px 0; }
+            .hero-panel .features { gap: 8px; }
+            .hero-panel h2 { font-size: clamp(1rem, 4.3vw, 1.35rem); margin-bottom: 14px; }
+            .hero-panel .logo { margin-bottom: 12px; }
             .hero-panel { border-radius: 0; }
             .form-panel { padding: 30px 24px; border-radius: 0 0 23px 23px; }
         }
@@ -269,26 +279,27 @@
         <div class="hero-panel">
             <div class="logo">
                 <div class="ico"><i class="fa-solid fa-pills"></i></div>
-                <span>Digital Pharma</span>
+                <span>دوائي</span>
             </div>
-            <h2>نظام فحص التداخل الدوائي الذكي</h2>
-            <p>راجع التفاعلات المحتملة بين أدويتك ضمن تجربة واضحة ومبسطة</p>
-            <div class="features">
-                <div class="feature-item">
-                    <div class="feat-icon"><i class="fa-solid fa-brain"></i></div>
-                    <span>تحليل مساعد يراعي معلوماتك الصحية المسجلة</span>
-                </div>
-                <div class="feature-item">
-                    <div class="feat-icon"><i class="fa-solid fa-database"></i></div>
-                    <span>بيانات مرجعية من قاعدة FDA الأمريكية</span>
-                </div>
-                <div class="feature-item">
-                    <div class="feat-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                    <span>سجل كامل لجميع عمليات البحث السابقة</span>
-                </div>
-                <div class="feature-item">
-                    <div class="feat-icon"><i class="fa-solid fa-shield-halved"></i></div>
-                    <span>خصوصية تامة وحماية لبياناتك الطبية</span>
+            <div class="hero-content">
+                <h2>نظّم أدويتك وتابع جرعاتك</h2>
+                <div class="features">
+                    <div class="feature-item">
+                        <div class="feat-icon"><i class="fa-solid fa-pills" aria-hidden="true"></i></div>
+                        <span>خزانة الأدوية</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feat-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></div>
+                        <span>جدول الجرعات</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feat-icon"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></div>
+                        <span>فحص التداخلات</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feat-icon"><i class="fa-solid fa-file-medical" aria-hidden="true"></i></div>
+                        <span>تقارير صحية</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -429,17 +440,17 @@
             <!-- SIGNUP -->
             <div class="form-section" id="tab-signup">
                 <h3>إنشاء حساب جديد</h3>
-                <p class="subtitle">انضم إلينا وابدأ في حماية صحتك</p>
+                <p class="subtitle">اختر نوع الحساب وأدخل بياناتك.</p>
                 <form asp-action="SignUp" method="post">
                     <div class="field-group"><label for="accountType">نوع الحساب</label>
                     <select name="accountType" id="accountType" class="form-select">
                         <option value="patient">مريض</option><option value="doctor">التقدم بحساب طبيب</option>
                     </select><small>حساب الطبيب يحتاج مراجعة واعتماد المدير قبل تفعيل صلاحياته.</small></div>
                     <div class="field-group">
-                        <label>البريد الإلكتروني</label>
+                        <label for="signup-email">البريد الإلكتروني</label>
                         <div class="input-wrap">
-                            <i class="fa-solid fa-envelope"></i>
-                            <input type="email" name="email" placeholder="example@email.com" required />
+                            <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                            <input id="signup-email" type="email" name="email" autocomplete="email" placeholder="example@email.com" required />
                         </div>
                     </div>
                     <div class="field-group">

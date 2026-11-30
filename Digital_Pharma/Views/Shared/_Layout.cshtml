@@ -5,7 +5,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Digital Pharma</title>
+    <title>@ViewData["Title"] - دوائي</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
@@ -173,7 +173,7 @@
                 <button class="menu-toggle" type="button" aria-label="فتح القائمة" aria-controls="main-navigation" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
                 <a asp-controller="@(User.IsInRole("Patient") ? "Health" : "Home")" asp-action="@(User.IsInRole("Patient") ? "Index" : "Auth")" class="brand">
                     <div class="icon-wrap"><i class="fa-solid fa-pills"></i></div>
-                    <span>Digital Pharma</span>
+                    <span>دوائي</span>
                 </a>
                 <div class="nav-panel" id="main-navigation">
                     <button class="nav-panel-close" type="button" aria-label="إغلاق القائمة">
@@ -181,7 +181,8 @@
                     </button>
                     <div class="primary-links">
                     @if (User.IsInRole("Admin")) {
-                        <a class="nav-item @Active("Admin")" asp-controller="Admin" asp-action="Index"><i class="fa-solid fa-user-shield"></i> إدارة طلبات الأطباء</a>
+                        <a class="nav-item @Active("Admin", "Index", "Review")" asp-controller="Admin" asp-action="Index"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> طلبات اعتماد الأطباء</a>
+                        <a class="nav-item @Active("Admin", "Accounts")" asp-controller="Admin" asp-action="Accounts"><i class="fa-solid fa-users" aria-hidden="true"></i> إدارة حسابات المستخدمين</a>
                     } else if (User.IsInRole("Doctor")) {
                         <a class="nav-item @Active("Doctor","Dashboard")" asp-controller="Doctor" asp-action="Dashboard">بوابة الطبيب</a>
                         <a class="nav-item @Active("Care","Patients","Patient")" asp-controller="Care" asp-action="Patients">مرضاي</a>
@@ -240,7 +241,7 @@
         <div class="container">
             <p>
                 <i class="fa-solid fa-shield-heart" style="color:var(--teal)"></i>
-                &copy; 2025 Digital Pharma &mdash; جميع الحقوق محفوظة &nbsp;|&nbsp;
+                &copy; 2025 دوائي &mdash; جميع الحقوق محفوظة &nbsp;|&nbsp;
                 <a href="#">سياسة الخصوصية</a>
             </p>
             <p style="font-size:0.75rem; margin-top:4px; opacity:0.6">

@@ -184,7 +184,7 @@ public class ReportsController(PharmaDbContext db, IDataProtectionProvider prote
             TempData["ReportDownloadError"] = "تعذّر تنزيل PDF. يمكنك حفظه من خيار الطباعة.";
             return RedirectToAction(nameof(Received), new { id });
         }
-        return File(bytes, "application/pdf", $"Digital-Pharma-Report-{id}.pdf");
+        return File(bytes, "application/pdf", $"دوائي-تقرير-{id}.pdf");
     }
 
     private async Task<VisitReportPage?> LoadReceivedAsync(long id, CancellationToken cancellationToken)

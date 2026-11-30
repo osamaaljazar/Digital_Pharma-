@@ -10,7 +10,7 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
 {
     public async Task<bool> SendAsync(string recipient, string resetUrl, CancellationToken cancellationToken)
     {
-        var subject = "استعادة كلمة مرور Digital Pharma";
+        var subject = "استعادة كلمة مرور دوائي";
         var html = $"""
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
               <h2>استعادة كلمة المرور</h2><p>وصلنا طلب لتعيين كلمة مرور جديدة لحسابك.</p>
@@ -23,7 +23,7 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
 
     public async Task<bool> SendConfirmationAsync(string recipient,string confirmationUrl,CancellationToken cancellationToken)
     {
-        var subject="تأكيد بريد Digital Pharma";
+        var subject="تأكيد بريد دوائي";
         var encodedUrl = WebUtility.HtmlEncode(confirmationUrl);
         var html=$"""
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
@@ -43,12 +43,12 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
         var html = $"""
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
               <h2>تأكيد البريد الإلكتروني الجديد</h2>
-              <p>افتح الرابط وأنت مسجّل الدخول إلى حسابك في Digital Pharma.</p>
+              <p>افتح الرابط وأنت مسجّل الدخول إلى حسابك في دوائي.</p>
               <p><a href="{encodedUrl}">تأكيد البريد الجديد</a></p>
               <p>ينتهي الرابط خلال 30 دقيقة. إذا لم تطلب تغيير البريد، فتجاهل هذه الرسالة.</p>
             </div>
             """;
-        return SendMessageAsync(recipient, "تغيير بريد Digital Pharma", html, cancellationToken);
+        return SendMessageAsync(recipient, "تغيير بريد دوائي", html, cancellationToken);
     }
 
     public Task<bool> SendEmailCodeAsync(string recipient, string code, CancellationToken cancellationToken)
@@ -56,12 +56,12 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
         var html = $"""
             <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
               <h2>رمز تأكيد البريد الإلكتروني</h2>
-              <p>أدخل هذا الرمز في Digital Pharma لتأكيد بريدك.</p>
+              <p>أدخل هذا الرمز في دوائي لتأكيد بريدك.</p>
               <p dir="ltr" style="font-size:28px;font-weight:bold">{WebUtility.HtmlEncode(code)}</p>
               <p>تنتهي صلاحية الرمز خلال 10 دقائق.</p>
             </div>
             """;
-        return SendMessageAsync(recipient, "رمز تأكيد بريد Digital Pharma", html, cancellationToken);
+        return SendMessageAsync(recipient, "رمز تأكيد بريد دوائي", html, cancellationToken);
     }
 
     private async Task<bool> SendMessageAsync(string recipient,string subject,string html,CancellationToken cancellationToken)
@@ -95,7 +95,7 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
                 };
                 using var testMessage = new System.Net.Mail.MailMessage
                 {
-                    From = new System.Net.Mail.MailAddress(from!, configuration["Smtp:FromName"] ?? "Digital Pharma"),
+                    From = new System.Net.Mail.MailAddress(from!, configuration["Smtp:FromName"] ?? "دوائي"),
                     Subject = subject, IsBodyHtml = true, Body = html
                 };
                 testMessage.To.Add(recipient);
@@ -104,7 +104,7 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
             }
 
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(configuration["Smtp:FromName"] ?? "Digital Pharma", from));
+            message.From.Add(new MailboxAddress(configuration["Smtp:FromName"] ?? "دوائي", from));
             message.To.Add(MailboxAddress.Parse(recipient));
             message.Subject = subject;
             message.Body = new BodyBuilder { HtmlBody = html }.ToMessageBody();
@@ -148,7 +148,7 @@ public sealed class PasswordResetEmailService(IConfiguration configuration, ILog
             {
                 Content = JsonContent.Create(new
                 {
-                    sender = new { email = sender, name = configuration["Smtp:FromName"] ?? "Digital Pharma" },
+                    sender = new { email = sender, name = configuration["Smtp:FromName"] ?? "دوائي" },
                     to = new[] { new { email = recipient } },
                     subject,
                     htmlContent = html

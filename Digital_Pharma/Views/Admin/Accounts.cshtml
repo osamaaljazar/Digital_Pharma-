@@ -1,10 +1,10 @@
 @model AdminAccountsPage
-@{ViewData["Title"]="إدارة الحسابات";var now=DateTimeOffset.UtcNow;}
+@{ViewData["Title"]="إدارة حسابات المستخدمين";var now=DateTimeOffset.UtcNow;}
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
 <main class="workflow professional-workspace">
  <header class="workspace-heading">
-  <h1>إدارة الحسابات</h1>
-  <a class="action secondary" asp-action="Index"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> طلبات الأطباء</a>
+  <h1>إدارة حسابات المستخدمين</h1>
+  <a class="action secondary" asp-action="Index"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> طلبات اعتماد الأطباء</a>
  </header>
  <form method="get" class="panel workspace-filters">
   <div><label for="account-query">البحث</label><input id="account-query" name="q" value="@Model.Query" maxlength="100" placeholder="الاسم أو البريد"/></div>

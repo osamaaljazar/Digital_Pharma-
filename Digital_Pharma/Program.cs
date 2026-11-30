@@ -267,7 +267,7 @@ if (!app.Environment.IsDevelopment())
             ? Results.Content($"""
                 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>{title} | Digital Pharma</title>
+                <title>{title} | دوائي</title>
                 <body style="margin:0;padding:2rem;background:#141929;color:#f1f7ff;font:1rem system-ui,sans-serif">
                 <main style="max-width:36rem;margin:10vh auto;padding:2rem;border:1px solid #354861;border-radius:1.25rem;background:#172438">
                 <h1>{title}</h1><p>رقم الطلب <bdi>{reference}</bdi></p>

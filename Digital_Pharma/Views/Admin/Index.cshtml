@@ -1,10 +1,10 @@
 @model List<Doctor>
-@{ ViewData["Title"]="إدارة طلبات الأطباء"; }
+@{ ViewData["Title"]="طلبات اعتماد الأطباء"; }
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
 <main class="workflow professional-workspace">
     <header class="workspace-heading">
         <div><h1>طلبات اعتماد الأطباء</h1><p class="muted">تحقّق من الهوية والترخيص قبل الاعتماد.</p></div>
-        <a class="action secondary" asp-action="Accounts"><i class="fa-solid fa-users" aria-hidden="true"></i> إدارة الحسابات</a>
+        <a class="action secondary" asp-action="Accounts"><i class="fa-solid fa-users" aria-hidden="true"></i> إدارة حسابات المستخدمين</a>
     </header>
     <form method="get" class="panel workspace-filters">
         <div><label for="status">تصفية الطلبات</label>

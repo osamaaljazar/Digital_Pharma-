@@ -1009,7 +1009,7 @@ namespace DigitalPharma.MVC.Controllers
             };
 
             var safePage = pageNames.TryGetValue(request.PageKey ?? "", out var pageName)
-                ? pageName : "إحدى صفحات Digital Pharma";
+                ? pageName : "إحدى صفحات دوائي";
             var contextParts = new List<string> { $"الصفحة الحالية: {safePage}." };
 
             if (request.Scope == "drug")
