@@ -14,7 +14,8 @@ RUN dotnet publish "Digital_Pharma/Digital_Pharma.csproj" \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-RUN apt-get update \
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=20 update --error-on=any \
     && apt-get install -y --no-install-recommends weasyprint fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
