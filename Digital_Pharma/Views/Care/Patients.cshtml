@@ -1,9 +1,9 @@
 @model List<CareLink>
 @{ViewData["Title"]="مرضاي وطلبات المتابعة";}
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
-<main class="workflow professional-workspace"><h1>مرضاي وطلبات المتابعة</h1>
+<main class="workflow professional-workspace doctor-records"><header class="doctor-page-heading"><h1>مرضاي</h1></header>
 @if(Model.Count==0){<p class="panel">لا توجد طلبات أو روابط متابعة فعّالة.</p>}
-@foreach(var link in Model){<section class="panel"><div class="top"><h2>@link.Patient.UserName</h2><span class="status">@CareStatus.Label(link.Status)</span></div>
+@foreach(var link in Model){<section class="panel workspace-record"><div class="top"><h2><bdi>@link.Patient.UserName</bdi></h2><span class="status">@CareStatus.Label(link.Status)</span></div>
 @if(link.Status=="active"){<a class="action" asp-action="Patient" asp-route-id="@link.Id">فتح ملف المريض</a>}
 else{<form asp-action="Decide" method="post"><input type="hidden" name="id" value="@link.Id"/><input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)"/><button class="action" name="decision" value="active">قبول المتابعة</button> <button class="action danger" name="decision" value="rejected">رفض الطلب</button></form>}
 <details class="workspace-details"><summary>إدارة المتابعة</summary><form asp-action="Revoke" method="post"><input type="hidden" name="id" value="@link.Id"/><input type="hidden" name="version" value="@Convert.ToBase64String(link.RowVersion)"/><button class="action danger">@(link.Status == "active" ? "إنهاء المتابعة" : "إلغاء الطلب")</button></form></details>

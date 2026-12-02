@@ -2,26 +2,24 @@
 @{ ViewData["Title"]="حالة طلب الاعتماد"; }
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
 <main class="workflow professional-workspace">
-    <div class="workspace-heading"><h1>طلب اعتمادك المهني</h1><span class="status">@DoctorStatusText.Label(Model.Status)</span></div>
-    <section class="panel">
-        <h2>@Model.FullName</h2>
-        <p class="muted">@Model.Specialization · @Model.Country</p>
-        <dl class="grid">
-            <div><dt>رقم الترخيص</dt><dd>@Model.LicenseNumber</dd></div>
+    <header class="doctor-page-heading"><h1>الاعتماد المهني</h1><span class="status">@DoctorStatusText.Label(Model.Status)</span></header>
+    <section class="panel doctor-summary">
+        <h2><bdi>@Model.FullName</bdi></h2>
+        <dl class="workspace-facts">
+            <div><dt>التخصص</dt><dd>@Model.Specialization</dd></div>
+            <div><dt>البلد</dt><dd>@Model.Country</dd></div>
+            <div><dt>رقم الترخيص</dt><dd><bdi>@Model.LicenseNumber</bdi></dd></div>
             <div><dt>جهة الترخيص</dt><dd>@Model.LicensingAuthority</dd></div>
         </dl>
         @if(Model.Status==DoctorApplicationStatus.Approved) {
-            <a class="action" asp-action="Dashboard">فتح بوابة الطبيب</a>
+            <a class="action secondary" asp-action="Dashboard">بوابة الطبيب</a>
         } else if(Model.Status is DoctorApplicationStatus.NeedsInformation or DoctorApplicationStatus.Rejected) {
-            <p class="muted">راجع الملاحظات قبل إعادة الإرسال.</p>
-            <a class="action" asp-action="Apply">تعديل البيانات وإعادة الإرسال</a>
-        } else if(Model.Status==DoctorApplicationStatus.Suspended) {
-            <p class="muted">راجع سبب التعليق في سجل الطلب.</p>
-        } else {
-            <p class="muted">طلبك بانتظار المراجعة.</p>
+            <a class="action" asp-action="Apply">تعديل الطلب</a>
         }
     </section>
-    <details class="panel workspace-details" open="@(Model.Status is DoctorApplicationStatus.NeedsInformation or DoctorApplicationStatus.Rejected or DoctorApplicationStatus.Suspended)"><summary>سجل الطلب والقرارات</summary>
+    @if (Model.Reviews.Any())
+    {
+    <details class="panel workspace-details" open="@(Model.Status is DoctorApplicationStatus.NeedsInformation or DoctorApplicationStatus.Rejected or DoctorApplicationStatus.Suspended)"><summary>سجل القرارات</summary>
         <ul class="timeline">
         @foreach(var item in Model.Reviews.OrderByDescending(r=>r.CreatedAt).ThenByDescending(r=>r.Id)) {
             <li><strong>@DoctorStatusText.Label(item.Status)</strong> · <time>@item.CreatedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm") (عمّان)</time>
@@ -29,5 +27,6 @@
         }
         </ul>
     </details>
+    }
 </main>
 

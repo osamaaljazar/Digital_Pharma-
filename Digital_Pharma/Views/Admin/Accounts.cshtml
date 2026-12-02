@@ -13,7 +13,40 @@
  </form>
  <section class="panel">
  @if(Model.Users.Count==0){<p>لا توجد حسابات مطابقة.</p>}
- @foreach(var account in Model.Users){var locked=account.LockoutEnd>now;<article data-account-id="@account.Id"><h2>@account.UserName</h2><p>@account.Email · @(Model.DoctorStatuses.TryGetValue(account.Id,out var doctorStatus)?$"طبيب: {DoctorStatusText.Label(doctorStatus)}":"مريض") · @(locked?"مقيد":"فعال")</p><details class="workspace-details"><summary>إجراءات الحساب</summary><form asp-action="AccountState" method="post"><input type="hidden" name="id" value="@account.Id"/><label>سبب الإجراء<textarea name="reason" minlength="3" maxlength="500" required></textarea></label><div class="actions">@if(locked){<button class="action" name="action" value="unlock">إعادة التفعيل</button>}else{<button class="action danger" name="action" value="lock">تقييد الدخول</button>}<button class="action secondary" name="action" value="revoke-sessions">إنهاء الجلسات</button></div></form></details></article>}
+ @foreach (var account in Model.Users)
+ {
+     var locked = account.LockoutEnd > now;
+     <article data-account-id="@account.Id">
+         <h2>@account.UserName</h2>
+         <p><bdi>@account.Email</bdi> · @(Model.DoctorStatuses.TryGetValue(account.Id, out var doctorStatus) ? $"طبيب: {DoctorStatusText.Label(doctorStatus)}" : "مريض") · @(locked ? "مقيد" : "فعال")</p>
+         <details class="workspace-details">
+             <summary>إجراءات الحساب</summary>
+             <form asp-action="AccountState" method="post" class="admin-account-form">
+                 <input type="hidden" name="id" value="@account.Id" />
+                 <div class="admin-account-choice">
+                     <label for="account-action-@account.Id">الإجراء</label>
+                     <select id="account-action-@account.Id" name="action" required>
+                         <option value="" selected disabled>اختر الإجراء</option>
+                         @if (locked)
+                         {
+                             <option value="unlock">إعادة التفعيل</option>
+                         }
+                         else
+                         {
+                             <option value="lock">تقييد الدخول</option>
+                         }
+                         <option value="revoke-sessions">إنهاء الجلسات</option>
+                     </select>
+                 </div>
+                 <div class="admin-account-reason">
+                     <label for="account-reason-@account.Id">سبب الإجراء</label>
+                     <textarea id="account-reason-@account.Id" name="reason" rows="2" minlength="3" maxlength="500" required></textarea>
+                 </div>
+                 <button class="action admin-account-submit" type="submit">تنفيذ الإجراء</button>
+             </form>
+         </details>
+     </article>
+ }
  <div class="top">@if(Model.Page>1){<a asp-route-page="@(Model.Page-1)" asp-route-q="@Model.Query" asp-route-state="@Model.State">السابق</a>}<span>الصفحة @Model.Page</span>@if(Model.HasNext){<a asp-route-page="@(Model.Page+1)" asp-route-q="@Model.Query" asp-route-state="@Model.State">التالي</a>}</div>
  </section>
 </main>

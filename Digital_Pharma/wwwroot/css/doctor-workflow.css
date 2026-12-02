@@ -100,3 +100,50 @@
 .workspace-facts dt { font-size: .88em; font-weight: 600; }
 .professional-workspace .workspace-facts dd { margin: 0; }
 .workspace-medication h3 { margin: 0; overflow-wrap: anywhere; }
+
+.admin-account-form { display: grid; gap: .8rem; max-inline-size: 38rem; padding-block: .2rem .65rem; }
+.admin-account-choice { max-inline-size: 20rem; }
+.admin-account-reason textarea { display: block; resize: vertical; }
+.admin-account-submit { justify-self: start; }
+.admin-account-form:has(option[value=""]:checked) :is(.admin-account-reason, .admin-account-submit) { display: none; }
+
+.admin-review-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem .9rem; }
+.admin-review-person { flex: 1 1 12rem; min-inline-size: 0; }
+.admin-review-person p { margin: 0; color: #b4c0d3; font-size: .88rem; }
+.admin-review-person h1 { font-size: clamp(1.2rem, 3vw, 1.65rem); }
+.admin-review-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: .85rem 1.25rem;
+    border-block-start: 1px solid var(--dp-panel-border);
+    margin-block-start: 1rem;
+    padding-block-start: 1rem;
+}
+.admin-review-groups > section { min-inline-size: 0; }
+.admin-review-groups dl { display: flex; flex-wrap: wrap; gap: .5rem .75rem; margin: 0; }
+.admin-review-groups dl > div {
+    flex: 1 1 9rem;
+    min-inline-size: 0;
+    padding: .5rem .75rem;
+    border-radius: 10px;
+    background: rgb(255 255 255 / 4%);
+}
+.admin-review-groups dt { font-size: .86rem; }
+.admin-review-groups dd { margin: .15rem 0 0; }
+
+.doctor-page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-block-end: 1rem;
+}
+.professional-workspace .doctor-shortcuts a { min-block-size: 54px; padding: .45rem .65rem; gap: .55rem; }
+.doctor-shortcuts .workspace-icon { inline-size: 34px; block-size: 34px; border-radius: 9px; }
+.doctor-summary .workspace-facts { gap: .45rem .85rem; margin-block: .65rem; }
+.doctor-summary .workspace-facts > div { padding: .35rem .65rem; border-radius: 9px; background: rgb(255 255 255 / 4%); }
+.doctor-records .workspace-record { margin-block: .55rem; }
+.doctor-records .workspace-record h2 { margin-block: 0; }
+.doctor-records .workspace-record .workspace-details { margin-block-end: 0; }
+.doctor-records article.workspace-record > div { flex: 1 1 12rem; min-inline-size: 0; }

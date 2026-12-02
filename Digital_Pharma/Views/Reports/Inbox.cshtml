@@ -1,8 +1,8 @@
 @model IReadOnlyList<Digital_Pharma.Models.VisitReportInboxItem>
 @{ ViewData["Title"] = "التقارير الواردة"; }
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
-<main class="workflow professional-workspace">
- <h1>التقارير الواردة</h1>
+<main class="workflow professional-workspace doctor-records">
+ <header class="doctor-page-heading"><h1>التقارير الواردة</h1></header>
  @if (Model.Count == 0)
  {
   <p class="panel">لا توجد تقارير واردة.</p>
@@ -11,7 +11,7 @@
  {
   <article class="panel top workspace-record">
    <div>
-    <h2 class="h5 mb-1">تقرير زيارة من @report.PatientName</h2>
+    <h2 class="h5 mb-1"><bdi>@report.PatientName</bdi></h2>
     <time datetime="@report.SentAt.ToString("O")">@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(report.SentAt, "Asia/Amman").ToString("dd/MM/yyyy h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</time>
    </div>
    @if (report.IsUnread)

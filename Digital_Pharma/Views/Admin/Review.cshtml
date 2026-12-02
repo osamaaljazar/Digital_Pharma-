@@ -3,15 +3,34 @@
 <link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
 <main class="workflow professional-workspace">
     <a class="action secondary" asp-action="Index"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة إلى الطلبات</a>
-    <div class="workspace-heading"><h1>مراجعة طلب @Model.FullName</h1><span class="status">@DoctorStatusText.Label(Model.Status)</span></div>
-    <section class="panel"><h2>البيانات المقدمة</h2><dl class="grid">
-        <div><dt>البريد الإلكتروني للحساب</dt><dd>@Model.User?.Email</dd></div>
-        <div><dt>رقم التواصل</dt><dd>@Model.ContactPhone</dd></div>
-        <div><dt>التخصص</dt><dd>@Model.Specialization</dd></div>
-        <div><dt>رقم الترخيص</dt><dd>@Model.LicenseNumber</dd></div>
-        <div><dt>بلد الترخيص</dt><dd>@Model.Country</dd></div>
-        <div><dt>الجهة المصدرة</dt><dd>@Model.LicensingAuthority</dd></div>
-    </dl></section>
+    <section class="panel admin-review-card">
+        <header class="admin-review-heading">
+            <span class="workspace-icon"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
+            <div class="admin-review-person">
+                <p>مراجعة طلب طبيب</p>
+                <h1><bdi>@Model.FullName</bdi></h1>
+            </div>
+            <span class="status">@DoctorStatusText.Label(Model.Status)</span>
+        </header>
+        <div class="admin-review-groups">
+            <section>
+                <h2>بيانات التواصل</h2>
+                <dl>
+                    <div><dt>البريد الإلكتروني</dt><dd><bdi>@Model.User?.Email</bdi></dd></div>
+                    <div><dt>رقم التواصل</dt><dd><bdi>@Model.ContactPhone</bdi></dd></div>
+                </dl>
+            </section>
+            <section>
+                <h2>بيانات الترخيص</h2>
+                <dl>
+                    <div><dt>التخصص</dt><dd>@Model.Specialization</dd></div>
+                    <div><dt>رقم الترخيص</dt><dd><bdi>@Model.LicenseNumber</bdi></dd></div>
+                    <div><dt>بلد الترخيص</dt><dd>@Model.Country</dd></div>
+                    <div><dt>الجهة المصدرة</dt><dd>@Model.LicensingAuthority</dd></div>
+                </dl>
+            </section>
+        </div>
+    </section>
     @if(Model.Status is DoctorApplicationStatus.Pending or DoctorApplicationStatus.Approved or DoctorApplicationStatus.Suspended) {
     <form asp-action="Review" method="post" class="panel">
         <h2>تسجيل قرار المراجعة</h2>
