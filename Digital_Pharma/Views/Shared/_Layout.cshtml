@@ -202,7 +202,7 @@
                     @if(User.IsInRole("Patient")) {
                         <a class="user-badge account-link" asp-controller="Home" asp-action="Account" aria-label="فتح معلومات الحساب" title="معلومات الحساب"><i class="fa-solid fa-circle-user"></i> <span>@firstName</span></a>
                     } else {
-                        <div class="user-badge account-link"><i class="fa-solid fa-circle-user"></i> <span>@userName</span></div>
+                        <div class="user-badge account-link"><i class="fa-solid fa-circle-user"></i> <span>@firstName</span></div>
                     }
                         <form class="logout-form" asp-controller="Home" asp-action="Logout" method="post" style="margin:0">
                             <button type="submit" class="btn-logout" style="font:inherit;cursor:pointer"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
