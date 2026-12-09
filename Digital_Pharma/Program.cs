@@ -59,6 +59,11 @@ builder.Services.AddScoped<VisitReportPdf>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<PatientAlertService>();
 builder.Services.AddHttpClient<IDrugLabelClient,DrugLabelClient>(client=> {client.Timeout=TimeSpan.FromSeconds(12);client.MaxResponseContentBufferSize=8*1024*1024;});
+builder.Services.AddHttpClient<MedicationPackageImage>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+    client.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+});
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -92,6 +97,9 @@ builder.Services.AddAuthorization(options => options.FallbackPolicy =
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("medicationImages", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("accounts", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

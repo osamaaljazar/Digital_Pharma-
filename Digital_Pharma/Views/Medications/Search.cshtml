@@ -55,6 +55,21 @@
                 <div>
                     <h3 id="@heading"><bdi>@label.DisplayName</bdi></h3>
                 </div>
+                <div class="medication-package" aria-label="صورة العبوة المرجعية">
+                    @if (Guid.TryParse(label.SetId, out var setId) && Guid.TryParse(label.Id, out var labelId))
+                    {
+                        var imageUrl = Url.Action("PackageImage", new { setId, labelId });
+                        <button type="button" data-package-preview aria-label="تكبير صورة عبوة @label.DisplayName" disabled>
+                            <img src="@imageUrl" alt="عبوة @label.DisplayName" loading="lazy" referrerpolicy="no-referrer" />
+                            <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
+                        </button>
+                        <span data-package-status>جارٍ تحميل الصورة</span>
+                    }
+                    else
+                    {
+                        <span>صورة العبوة غير متوفرة</span>
+                    }
+                </div>
             </header>
 
             <dl class="medication-product-facts">
@@ -119,3 +134,15 @@
 
     <p class="medication-picker-footnote">النشرات من قاعدة بيانات الأدوية الأمريكية.</p>
 </main>
+
+@if (products.Count > 0)
+{
+    <dialog class="medication-package-dialog" aria-labelledby="package-preview-heading">
+        <header>
+            <h2 id="package-preview-heading">صورة العبوة المرجعية</h2>
+            <form method="dialog"><button type="submit" autofocus>إغلاق</button></form>
+        </header>
+        <img alt="" referrerpolicy="no-referrer" />
+    </dialog>
+    <script src="~/js/medication-package.js" asp-append-version="true" defer></script>
+}

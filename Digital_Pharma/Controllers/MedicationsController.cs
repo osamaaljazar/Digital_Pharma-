@@ -68,6 +68,15 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
   return View(new LabelSearchPage {Query=q??"",MedicationId=medicationId,
    Lookup=string.IsNullOrWhiteSpace(q)?new([]):await labels.SearchAsync(q,ct)});
  }
+ [HttpGet]
+ [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("medicationImages")]
+ public async Task<IActionResult> PackageImage(Guid setId, Guid labelId,
+  [FromServices] MedicationPackageImage images, CancellationToken cancellationToken)
+ {
+  if (setId == Guid.Empty || labelId == Guid.Empty) return NotFound();
+  var url = await images.FindAsync(setId, labelId, cancellationToken);
+  return url is null ? NotFound() : Redirect(url);
+ }
  [HttpPost] public async Task<IActionResult> Add(string labelId,int? medicationId,string? notes,CancellationToken ct) {
   if((notes?.Length??0)>1000)return BadRequest("الملاحظات طويلة.");
   UserMedication? medication=null;

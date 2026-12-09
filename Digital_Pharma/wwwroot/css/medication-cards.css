@@ -34,6 +34,34 @@
 }
 .medication-product-head h3 { margin:0; font-size:clamp(1.2rem, 2.4vw, 1.5rem); font-weight:800; overflow-wrap:anywhere; }
 .medication-product-head p { margin:3px 0 0; color:#c2d0e0; font-size:.88em; }
+.medication-package {
+    position:relative; margin-inline-start:auto; flex:0 0 clamp(76px, 22vw, 124px);
+    aspect-ratio:4/3; display:grid; place-items:center; text-align:center;
+    color:#c7d6e9; background:#142236; border:1px solid #405a72; border-radius:12px; font-size:.8rem;
+}
+.medication-package span { padding:5px; }
+.medication-package button {
+    position:absolute; inset:0; padding:3px; border:0; border-radius:inherit;
+    background:#fff; cursor:zoom-in;
+}
+.medication-package button:disabled { visibility:hidden; }
+.medication-package img { display:block; width:100%; height:100%; object-fit:contain; border-radius:9px; }
+.medication-package button i {
+    position:absolute; inset-inline-end:5px; inset-block-end:5px; padding:5px;
+    border-radius:50%; background:#142236; color:#fff;
+}
+.medication-package button:focus-visible, .medication-package-dialog button:focus-visible {
+    outline:2px solid #a0f8ea; outline-offset:3px;
+}
+.medication-package-dialog {
+    width:min(92vw, 720px); max-height:90vh; margin:auto; padding:18px;
+    background:#172438; color:#fff; border:1px solid #547189; border-radius:20px;
+}
+.medication-package-dialog::backdrop { background:#060c18bc; }
+.medication-package-dialog header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.medication-package-dialog h2 { margin:0; font-size:1.15rem; }
+.medication-package-dialog button { min-height:44px; padding:4px 14px; border:1px solid #647080; border-radius:999px; background:#303844; color:#fff; }
+.medication-package-dialog img { display:block; width:100%; max-height:68vh; object-fit:contain; background:#fff; border-radius:12px; }
 .medication-product-facts {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 18px;
     margin:14px 0 8px; padding:10px 12px; background:#142236; border-radius:12px;
