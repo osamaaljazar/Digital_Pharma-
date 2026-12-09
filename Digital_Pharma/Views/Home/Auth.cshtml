@@ -238,8 +238,9 @@
         }
         .auth-step .field-group .phone-code { padding-inline-start: 1.45rem; }
         .auth-step .field-group .verification-code {
-            max-inline-size: 15rem; text-align: center; font-family: ui-monospace, monospace;
-            font-size: 1.4rem; letter-spacing: .3em; font-variant-numeric: tabular-nums;
+            max-inline-size: 17rem; text-align: center; font-family: 'Tajawal', sans-serif;
+            min-block-size: 58px; font-size: 1.55rem; font-weight: 800;
+            letter-spacing: .32em; padding-inline: 1.25rem .75rem; border-radius: 18px;
         }
         .auth-step-heading { display: flex; align-items: center; gap: .75rem; margin-block-end: 1rem; }
         .auth-step-heading .auth-step-icon { flex: none; margin: 0; }
@@ -247,6 +248,9 @@
         .auth-step .verification-instruction { color: #a4eadd; overflow-wrap: anywhere; }
         .verification-instruction bdi { color: #fff; font-weight: 700; }
         .verification-code-group { text-align: center; }
+        .auth-step-verify .auth-step-heading { justify-content: center; }
+        .auth-step-verify .verification-instruction { text-align: center; color: #c8daea; }
+        .auth-step-verify .signup-submit { border-radius: 999px; }
         .auth-step .signup-pledge { color: #fff; }
         .auth-secondary-actions { margin-block-start: .85rem; text-align: center; }
         .auth-quiet-button { display: inline-flex; align-items: center; gap: .45rem; min-block-size: 44px; padding: .45rem .9rem; border-radius: 2rem;
@@ -308,7 +312,7 @@
         <div class="form-panel">
             @if (authStep == "verify")
             {
-                <section class="auth-step" aria-labelledby="verify-heading">
+                <section class="auth-step auth-step-verify" aria-labelledby="verify-heading">
                     <header class="auth-step-heading">
                         <span class="auth-step-icon" aria-hidden="true"><i class="fa-solid fa-envelope"></i></span>
                         <h3 id="verify-heading">تأكيد البريد الإلكتروني</h3>

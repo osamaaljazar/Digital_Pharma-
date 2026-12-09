@@ -12,9 +12,10 @@ document.querySelectorAll('[data-medication-photo]').forEach(picker => {
 
     const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    dialog.querySelector('[data-photo-option="camera"]').hidden = !mobile;
 
     button.addEventListener('click', () => {
-        if (mobile && typeof dialog.showModal === 'function') dialog.showModal();
+        if (typeof dialog.showModal === 'function') dialog.showModal();
         else gallery.click();
     });
     dialog.querySelector('[data-photo-close]').addEventListener('click', () => dialog.close());

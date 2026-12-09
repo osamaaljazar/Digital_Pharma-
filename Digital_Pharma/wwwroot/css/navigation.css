@@ -151,10 +151,11 @@
 .doctor-toast-close { border: 0; background: transparent; color: rgba(255,255,255,.55); width: 32px; height: 32px; border-radius: 8px; }
 .doctor-toast-close:hover { background: rgba(255,255,255,.08); color: #fff; }
 
-.medications-tabs { display: flex; justify-content: center; gap: 8px; margin: 0 auto 28px; padding: 6px; width: fit-content; max-width: 100%; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.04); }
-.medications-tabs a { min-height: 44px; padding: 10px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; color: rgba(255,255,255,.62); text-decoration: none; font-weight: 700; transition: .2s ease; }
+.medications-tabs { display: flex; justify-content: center; gap: 6px; margin: 0 auto 28px; padding: 6px; width: fit-content; max-width: 100%; border: 1px solid #405a72; border-radius: 28px; background: #111e31; }
+.medications-tabs a { min-height: 44px; padding: 10px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; color: #d4e3f5; text-decoration: none; font-weight: 700; transition: .2s ease; }
 .medications-tabs a:hover { color: var(--teal); background: rgba(0,201,167,.08); }
-.medications-tabs a.active { color: #fff; background: linear-gradient(135deg,rgba(0,201,167,.25),rgba(40,181,166,.25)); box-shadow: inset 0 0 0 1px rgba(0,201,167,.22); }
+.medications-tabs a.active { color: #fff; background: linear-gradient(135deg,#11595a,#164464); box-shadow: inset 0 0 0 1px #5bbeb9; }
+.medications-tabs a:focus-visible { outline: 2px solid #a0f8ea; outline-offset: 2px; }
 
 /* Keep the fixed drawer rooted to the viewport while it is open. */
 body.nav-open { overflow: hidden; }

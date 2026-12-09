@@ -13,7 +13,13 @@
     background:#1c3045; color:#b6e9e2; text-decoration:none;
 }
 .workflow .medication-picker-back:hover { background:#274654; color:#ecfffc; }
-.workflow .medication-picker-search { padding:18px; margin:18px 0 24px; }
+.workflow .medication-picker-search {
+    padding:clamp(16px, 4vw, 24px);
+    margin:18px 0 24px;
+    border:1px solid #3d5f73;
+    border-radius:24px;
+    background:linear-gradient(145deg,#193449,#152438);
+}
 .medication-picker-search > label { margin:0 0 8px !important; }
 .medication-picker-search-row .medication-photo-field { flex:1 1 16rem; }
 .medication-picker-search-row .medication-photo-input { border-radius:13px; background:#111f32; }

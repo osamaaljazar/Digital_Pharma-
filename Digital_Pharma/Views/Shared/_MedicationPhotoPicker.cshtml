@@ -6,9 +6,18 @@
     <input type="file" data-photo-gallery accept="image/jpeg,image/png,image/webp" hidden />
     <input type="file" data-photo-camera accept="image/*" capture="environment" hidden />
     <dialog class="medication-photo-dialog" aria-label="إضافة صورة للدواء">
-        <button type="button" class="btn-close btn-close-white" data-photo-close aria-label="إغلاق"></button>
-        <button type="button" class="btn btn-outline-light" data-photo-option="camera">التقاط صورة</button>
-        <button type="button" class="btn btn-outline-light" data-photo-option="gallery">اختيار من المعرض</button>
-        <p class="small mb-0">تُرسل صورة العبوة إلى خدمة قراءة الصور.</p>
+        <header class="medication-photo-header">
+            <h2>صورة عبوة الدواء</h2>
+            <button type="button" class="medication-photo-close" data-photo-close aria-label="إغلاق">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+        <button type="button" class="medication-photo-option" data-photo-option="camera">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i> التقاط صورة
+        </button>
+        <button type="button" class="medication-photo-option" data-photo-option="gallery">
+            <i class="fa-regular fa-image" aria-hidden="true"></i> اختيار من المعرض
+        </button>
+        <p>تُرسل صورة العبوة إلى خدمة قراءة الصور.</p>
     </dialog>
 </div>

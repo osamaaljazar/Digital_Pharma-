@@ -1,0 +1,76 @@
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: clamp(14px, 4vw, 40px);
+    color-scheme: dark;
+    background: radial-gradient(ellipse at top, #164055 0%, transparent 62%), #0e1727;
+    color: #f5f9ff;
+    font: 500 1rem/1.65 "Tajawal", Tahoma, sans-serif;
+}
+
+.recovery-card {
+    width: min(100%, 470px);
+    padding: clamp(20px, 6vw, 42px);
+    border: 1px solid #36546a;
+    border-radius: 28px;
+    background: #152438;
+    box-shadow: 0 18px 60px #070e19a8;
+}
+
+.recovery-brand {
+    display: inline-block;
+    padding: 5px 16px;
+    border-radius: 999px;
+    background: #16474f;
+    color: #a4faec;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.recovery-card h1 { margin: 18px 0 4px; font-size: clamp(1.55rem, 6vw, 2.2rem); line-height: 1.3; }
+.recovery-card p { margin: 0; color: #c5d5e6; }
+.recovery-card form { margin-top: 22px; }
+.recovery-card label { display: block; margin: 12px 0 5px; font-weight: 700; }
+
+.recovery-card input {
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 14px;
+    border: 1px solid #526d85;
+    border-radius: 14px;
+    background: #0f1c2e;
+    color: #fff;
+    font: inherit;
+}
+
+.recovery-card input[readonly] { background: #20324a; color: #d6e4f3; }
+
+.recovery-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 22px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--dp-action-gradient, #39d6bd);
+    color: #08242d;
+    font: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.recovery-back { display: block; width: fit-content; margin: 16px auto 0; color: #a0f3e5; }
+.recovery-note, .recovery-card .recovery-error { margin-top: 18px; padding: 12px 16px; border-radius: 14px; }
+.recovery-note { border: 1px solid #366770; background: #143640; }
+.recovery-note strong { color: #b0f9ec; }
+.recovery-card .recovery-error { background: #54273a; color: #ffe0e6; }
+.recovery-card :focus-visible { outline: 2px solid #93f8e8; outline-offset: 3px; }

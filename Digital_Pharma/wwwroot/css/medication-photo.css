@@ -38,12 +38,14 @@
 }
 
 .medication-photo-dialog {
-    max-width: calc(100vw - 2rem);
-    padding: 1rem;
-    border: 1px solid #64748b;
-    border-radius: .75rem;
-    background: #172438;
-    color: #f1f5f9;
+    width: min(100% - 2rem, 390px);
+    max-height: calc(100% - 2rem);
+    padding: clamp(16px, 5vw, 24px);
+    border: 1px solid #497386;
+    border-radius: 24px;
+    background: linear-gradient(155deg, #1c384c, #122136 72%);
+    color: #f5faff;
+    box-shadow: 0 24px 64px #050a14b3;
 }
 
 .medication-photo-dialog[open] {
@@ -52,8 +54,36 @@
 }
 
 .medication-photo-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: rgb(6 12 24 / 74%);
 }
+
+.medication-photo-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.medication-photo-header h2 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+.medication-photo-dialog p { margin: 0; color: #cad8e9; font-size: .9rem; }
+.medication-photo-option, .medication-photo-close {
+    min-height: 46px;
+    border: 1px solid #52738c;
+    background: #1b3148;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+.medication-photo-close { flex: 0 0 46px; border-radius: 50%; }
+.medication-photo-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .65rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+.medication-photo-option[data-photo-option="camera"] {
+    border-color: transparent;
+    background: var(--dp-action-gradient, #46d9bf);
+    color: #092630;
+}
+.medication-photo-option[hidden] { display: none; }
+.medication-photo-dialog button:focus-visible { outline: 2px solid #a0f8ea; outline-offset: 2px; }
 
 .medication-photo-status:not(:empty) {
     margin-block: .5rem;
