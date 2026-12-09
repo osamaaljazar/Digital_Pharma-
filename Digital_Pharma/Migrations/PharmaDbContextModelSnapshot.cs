@@ -917,6 +917,12 @@ namespace Digital_Pharma.Migrations
                     b.Property<DateTimeOffset?>("LabelRetrievedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("ManualManufacturer")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ManualStrength")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 

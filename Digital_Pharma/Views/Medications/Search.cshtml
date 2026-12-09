@@ -27,6 +27,16 @@
         <input type="hidden" name="medicationId" value="@Model.MedicationId" />
     </form>
 
+    @if (!Model.MedicationId.HasValue)
+    {
+        <aside class="panel medication-manual-option">
+            <p>هل لا تظهر عبوتك في النتائج؟</p>
+            <a class="medication-picker-back" asp-action="Manual" asp-route-q="@Model.Query">
+                <i class="fa-solid fa-pen" aria-hidden="true"></i> إضافة بيانات العبوة يدويًا
+            </a>
+        </aside>
+    }
+
     @if (TempData["LabelError"] is string error) { <p class="panel" role="alert">@error</p> }
     @if (Model.Lookup.Error is { } lookupError) { <p class="panel" role="alert">@lookupError</p> }
 
@@ -43,6 +53,9 @@
         var label = variants[0];
         var ingredients = string.Join("، ", label.Names.Substances);
         var strength = string.Join("\n", label.ActiveIngredient);
+        var shortStrength = strength.Length is > 0 and <= 150 && !strength.Contains('\n');
+        var combination = label.Names.Substances.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1
+            && label.Names.Substances.Contains(Model.Query.Trim(), StringComparer.OrdinalIgnoreCase);
         var heading = "product-" + label.Id;
         var hasDifferentInactiveIngredients = label.InactiveIngredients.Length > 0 && products.Any(other =>
             other[0].Id != label.Id &&
@@ -54,6 +67,18 @@
                 <span class="medication-product-icon"><i class="fa-solid fa-capsules" aria-hidden="true"></i></span>
                 <div>
                     <h3 id="@heading"><bdi>@label.DisplayName</bdi></h3>
+                    @if (label.Names.Manufacturers.FirstOrDefault() is string manufacturer)
+                    {
+                        <p><bdi>@manufacturer</bdi></p>
+                    }
+                    @if (shortStrength)
+                    {
+                        <p><bdi>@strength</bdi></p>
+                    }
+                    @if (combination)
+                    {
+                        <span class="medication-unlinked">تركيبة تحتوي على مواد أخرى</span>
+                    }
                 </div>
                 <div class="medication-package" aria-label="صورة العبوة المرجعية">
                     @if (Guid.TryParse(label.SetId, out var setId) && Guid.TryParse(label.Id, out var labelId))
@@ -88,7 +113,7 @@
                 </div>
             </dl>
 
-            @if (strength.Length > 0)
+            @if (strength.Length > 0 && !shortStrength)
             {
                 <details class="medication-product-detail">
                     <summary>المادة والتركيز من النشرة</summary>

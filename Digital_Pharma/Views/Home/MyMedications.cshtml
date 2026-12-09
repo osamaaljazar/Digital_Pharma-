@@ -244,6 +244,18 @@
                                 <div class="saved-medication-name">
                                     <h3 class="med-name"><bdi>@med.DrugName</bdi></h3>
                                     <span class="status-pill @(med.IsStopped?"stopped":"")"><i class="fa-solid @(med.IsStopped?"fa-box-archive":"fa-circle-check")" aria-hidden="true"></i> @(med.IsStopped?"متوقف — الأرشيف":"مستمر")</span>
+                                    @if (labelUrl is null)
+                                    {
+                                        <span class="medication-unlinked">إدخال يدوي · دون نشرة مرتبطة</span>
+                                    }
+                                    @if (med.ManualStrength is not null)
+                                    {
+                                        <p>التركيز على العبوة: <bdi>@med.ManualStrength</bdi></p>
+                                    }
+                                    @if (med.ManualManufacturer is not null)
+                                    {
+                                        <p>الشركة المصنّعة: <bdi>@med.ManualManufacturer</bdi></p>
+                                    }
                                 </div>
                             </header>
                             @if(!med.IsStopped && stockState=="empty"){<span class="med-alert danger"><i class="fa-solid fa-box-open"></i> نفد المخزون المسجل</span>}
@@ -287,7 +299,7 @@
                                 {
                                     <span>لا توجد نشرة مرتبطة بهذا الدواء.</span>
                                 }
-                                <a class="medication-label-link" asp-controller="Medications" asp-action="Search" asp-route-medicationId="@med.Id" asp-route-q="@med.DrugName"><i class="fa-solid fa-link" aria-hidden="true"></i> تغيير النشرة المرتبطة</a>
+                                <a class="medication-label-link" asp-controller="Medications" asp-action="Search" asp-route-medicationId="@med.Id" asp-route-q="@med.DrugName"><i class="fa-solid fa-link" aria-hidden="true"></i> @(labelUrl is null ? "ربط نشرة مطابقة" : "تغيير النشرة المرتبطة")</a>
                                 @if (!string.IsNullOrEmpty(med.Notes)){<span><i class="fa-solid fa-note-sticky"></i> @med.Notes</span>}
                                 <span><i class="fa-regular fa-calendar"></i> أُضيف: @med.CreatedAt.ToString("dd/MM/yyyy")</span>
                                 @if(med.Quantity.HasValue && med.DoseAmount.HasValue && !MedicationInsights.CanDeduct(med)){<span>الخصم التلقائي متوقف لأن وحدة الجرعة لا تطابق وحدة المخزون.</span>}

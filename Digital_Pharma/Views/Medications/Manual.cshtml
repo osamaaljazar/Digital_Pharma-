@@ -1,0 +1,41 @@
+@model ManualMedicationInput
+@{ ViewData["Title"] = "إضافة دواء يدويًا"; }
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/medication-cards.css" asp-append-version="true" />
+
+<main class="workflow medication-picker">
+    <header class="medication-picker-head">
+        <h1>إضافة دواء يدويًا</h1>
+        <a class="medication-picker-back" asp-action="Search" asp-route-q="@Model.Name">
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة إلى البحث
+        </a>
+    </header>
+
+    <form asp-action="Manual" method="post" class="panel medication-picker-search medication-manual-form">
+        <p>انقل البيانات كما تظهر على العبوة. يمكنك ترك التركيز أو الشركة فارغين إذا تعذّرت قراءتهما.</p>
+        <div class="medication-manual-fields">
+            <div>
+                <label asp-for="Name">اسم الدواء</label>
+                <input asp-for="Name" dir="auto" maxlength="200" required />
+                <span asp-validation-for="Name"></span>
+            </div>
+            <div>
+                <label asp-for="Strength">التركيز على العبوة (اختياري)</label>
+                <input asp-for="Strength" dir="auto" maxlength="80" placeholder="مثال: ٥ ملغ" />
+                <span asp-validation-for="Strength"></span>
+            </div>
+            <div>
+                <label asp-for="Manufacturer">الشركة المصنّعة (اختياري)</label>
+                <input asp-for="Manufacturer" dir="auto" maxlength="120" placeholder="مثال: Remedica" />
+                <span asp-validation-for="Manufacturer"></span>
+            </div>
+        </div>
+        <p class="medication-manual-note">ستبقى بيانات الدواء دون نشرة مرتبطة. تظهر مراجعة التداخلات لهذا الدواء على أنها غير مكتملة.</p>
+        <label class="medication-manual-confirm">
+            <input asp-for="Confirmed" required />
+            راجعت البيانات المكتوبة على العبوة.
+        </label>
+        <span asp-validation-for="Confirmed"></span>
+        <button type="submit" class="action medication-picker-button">حفظ الدواء في قائمتي</button>
+    </form>
+</main>

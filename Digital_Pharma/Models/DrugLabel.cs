@@ -86,6 +86,8 @@ public class LabelSearchPage {
  public List<DrugLabel[]> ProductCards() => Lookup.Labels
   .GroupBy(label => label.ProductComparisonKey(), StringComparer.Ordinal)
   .Select(group => group.DistinctBy(label => label.Id).ToArray())
+  .OrderByDescending(group => group[0].Names.Brand.Contains(Query.Trim(), StringComparer.OrdinalIgnoreCase))
+  .ThenByDescending(group => group[0].Names.Generic.Contains(Query.Trim(), StringComparer.OrdinalIgnoreCase))
   .ToList();
 }
 

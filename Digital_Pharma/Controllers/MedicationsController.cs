@@ -77,6 +77,51 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
   var url = await images.FindAsync(setId, labelId, cancellationToken);
   return url is null ? NotFound() : Redirect(url);
  }
+ [HttpGet]
+ public IActionResult Manual(string? q)
+ {
+  var name = q?.Trim();
+  return View(new ManualMedicationInput { Name = name is { Length: <= 200 } ? name : "" });
+ }
+
+ [HttpPost]
+ public async Task<IActionResult> Manual(ManualMedicationInput input, CancellationToken cancellationToken)
+ {
+  if (!input.Confirmed)
+   ModelState.AddModelError(nameof(input.Confirmed), "راجع بيانات العبوة وأكّدها قبل الحفظ.");
+  if (!ModelState.IsValid) return View(input);
+
+  var name = input.Name.Trim();
+  var strength = string.IsNullOrWhiteSpace(input.Strength) ? null : input.Strength.Trim();
+  var manufacturer = string.IsNullOrWhiteSpace(input.Manufacturer) ? null : input.Manufacturer.Trim();
+  var userId = UserId;
+  return await db.Database.CreateExecutionStrategy().ExecuteAsync<IActionResult>(async () =>
+  {
+   db.ChangeTracker.Clear();
+   await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+   var candidates = await db.UserMedications.AsNoTracking()
+    .Where(m => m.UserId == userId && m.LabelId == null)
+    .Select(m => new { m.DrugName, m.ManualStrength, m.ManualManufacturer }).ToListAsync(cancellationToken);
+   if (candidates.Any(m =>
+       string.Equals(m.DrugName, name, StringComparison.OrdinalIgnoreCase) &&
+       string.Equals(m.ManualStrength, strength, StringComparison.OrdinalIgnoreCase) &&
+       string.Equals(m.ManualManufacturer, manufacturer, StringComparison.OrdinalIgnoreCase)))
+   {
+    ModelState.AddModelError(nameof(input.Name), "هذه البيانات مسجلة بالفعل في أدويتك.");
+    return View(input);
+   }
+
+   db.UserMedications.Add(new UserMedication
+   {
+    DrugName = name, ManualStrength = strength, ManualManufacturer = manufacturer, UserId = userId
+   });
+   await db.SaveChangesAsync(cancellationToken);
+   await transaction.CommitAsync(cancellationToken);
+   TempData["MedSuccess"] = "حُفظت بيانات الدواء يدويًا دون ربط نشرة.";
+   return RedirectToAction("MyMedications", "Home");
+  });
+ }
+
  [HttpPost] public async Task<IActionResult> Add(string labelId,int? medicationId,string? notes,CancellationToken ct) {
   if((notes?.Length??0)>1000)return BadRequest("الملاحظات طويلة.");
   UserMedication? medication=null;
@@ -88,6 +133,7 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
    TempData["LabelError"]="هذه النشرة مرتبطة بدواء في قائمتك بالفعل.";return RedirectToAction(nameof(Search),new {medicationId});}
   if(medication==null){medication=new(){UserId=UserId};db.UserMedications.Add(medication);}
   medication.DrugName=label.DisplayName;medication.LabelId=label.Id;medication.LabelJson=JsonSerializer.Serialize(label);
+  medication.ManualStrength=null;medication.ManualManufacturer=null;
   medication.LabelRetrievedAt=DateTimeOffset.UtcNow;if(notes!=null)medication.Notes=notes.Trim();
   try{await db.SaveChangesAsync(ct);}catch(DbUpdateException){TempData["LabelError"]="تغيرت قائمة الأدوية أثناء الحفظ. حدّث الصفحة.";return RedirectToAction(nameof(Search));}
   TempData["Success"]="حُفظ الدواء. يمكنك تسجيل الكمية والصلاحية والمواعيد من بطاقة الدواء.";

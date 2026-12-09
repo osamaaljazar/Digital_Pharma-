@@ -15,6 +15,7 @@ public sealed class SensitiveDataMigrator(PharmaDbContext db, FieldEncryptionSer
         ("Searches", "SafeAlternatives"),
         ("PatientAllergies", "Name"), ("PatientAllergies", "SubstanceKey"), ("PatientAllergies", "Reaction"),
         ("UserMedications", "DrugName"), ("UserMedications", "Notes"), ("UserMedications", "LabelJson"),
+        ("UserMedications", "ManualStrength"), ("UserMedications", "ManualManufacturer"),
         ("UserMedications", "DailyTimes"), ("UserMedications", "Instructions"),
         ("MedicationChanges", "Reason"), ("MedicationChanges", "BeforeJson"), ("MedicationChanges", "AfterJson"),
         ("DoseRecords", "DrugName"), ("DoseChanges", "Reason"),

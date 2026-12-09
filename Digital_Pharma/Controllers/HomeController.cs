@@ -817,6 +817,11 @@ namespace DigitalPharma.MVC.Controllers
                 if (result.EvidenceStatus == "complete") result.EvidenceStatus = "partial";
                 result.EvidenceNote = ClinicalUnavailableNotice + " " + result.EvidenceNote;
             }
+            else if (ViewData["UnlinkedMedications"] is true)
+            {
+                if (result.EvidenceStatus == "complete") result.EvidenceStatus = "partial";
+                result.EvidenceNote = UnlinkedMedicationsNotice + " " + result.EvidenceNote;
+            }
             if (!result.Success)
                 result.ErrorMessage = "تعذر الحصول على معلومات موثوقة حالياً. حاول لاحقاً أو استشر صيدلانياً.";
 
@@ -1042,7 +1047,7 @@ namespace DigitalPharma.MVC.Controllers
                 if (user != null)
                 {
                     var medications = await _context.UserMedications.AsNoTracking()
-                        .Where(m => m.UserId == userId && !m.IsStopped)
+                        .Where(m => m.UserId == userId && !m.IsStopped && m.LabelId != null && m.LabelJson != null)
                         .Select(m => m.DrugName).Take(30).ToListAsync();
                     var conditions = await _context.PatientConditions.AsNoTracking()
                         .Where(c => c.UserId == userId).Select(c => c.Code).Take(30).ToListAsync();
@@ -1470,12 +1475,16 @@ namespace DigitalPharma.MVC.Controllers
             => InteractionSeverity.Overall(values);
 
         private const string ClinicalUnavailableNotice = "تعذّر تحميل الملف الصحي والأدوية المحفوظة. لم تُقيّم الملاءمة الشخصية أو التداخلات مع الأدوية المحفوظة.";
+        private const string UnlinkedMedicationsNotice = "بعض الأدوية في قائمتك دون نشرة مرتبطة، لذا لم تُراجع تداخلاتها.";
 
         private InteractionEvidenceResult WithClinicalAvailability(InteractionEvidenceResult evidence)
         {
-            if (ViewData["ClinicalDataUnavailable"] is not true) return evidence;
+            var notice = ViewData["ClinicalDataUnavailable"] is true ? ClinicalUnavailableNotice
+                : ViewData["UnlinkedMedications"] is true ? UnlinkedMedicationsNotice : null;
+            if (notice is null) return evidence;
             return evidence with { Status = evidence.IsComplete ? "partial" : evidence.Status,
-                Note = ClinicalUnavailableNotice + " " + evidence.Note };
+                Severity = ViewData["UnlinkedMedications"] is true && evidence.Severity == "safe" ? "unknown" : evidence.Severity,
+                Note = notice + " " + evidence.Note };
         }
 
         private async Task<(User? User, List<string> SavedMedications, string Context)> LoadClinicalInputsAsync(int userId)
@@ -1486,8 +1495,14 @@ namespace DigitalPharma.MVC.Controllers
                     .Select(u => new User { DateOfBirth = u.DateOfBirth, Gender = u.Gender,
                         IsPregnant = u.IsPregnant, MedicalConditions = u.MedicalConditions }).SingleOrDefaultAsync();
                 var saved = await _context.UserMedications.AsNoTracking().Where(m => m.UserId == userId && !m.IsStopped)
-                    .Select(m => m.DrugName).ToListAsync();
-                return (user, saved, await LoadClinicalContextAsync(userId, user));
+                    .Select(m => new { m.DrugName, Linked = m.LabelId != null && m.LabelJson != null }).ToListAsync();
+                var context = await LoadClinicalContextAsync(userId, user);
+                if (saved.Any(m => !m.Linked))
+                {
+                    ViewData["UnlinkedMedications"] = true;
+                    context += " | " + UnlinkedMedicationsNotice;
+                }
+                return (user, saved.Where(m => m.Linked).Select(m => m.DrugName).ToList(), context);
             }
             catch (ProtectedDataUnavailableException)
             {

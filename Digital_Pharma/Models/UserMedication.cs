@@ -12,6 +12,8 @@ namespace Digital_Pharma.Models
         public string DrugName { get; set; } = string.Empty;
 
         public string? Notes { get; set; }
+        public string? ManualStrength { get; set; }
+        public string? ManualManufacturer { get; set; }
 
         [MaxLength(50)] public string? LabelId { get; set; }
         public string? LabelJson { get; set; }

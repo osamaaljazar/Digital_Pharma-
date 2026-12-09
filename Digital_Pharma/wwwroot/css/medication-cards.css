@@ -24,6 +24,30 @@
 .medication-picker-search-row .medication-photo-field { flex:1 1 16rem; }
 .medication-picker-search-row .medication-photo-input { border-radius:13px; background:#111f32; }
 .workflow .medication-picker-button { margin:0; gap:7px; border-radius:999px; }
+.workflow .medication-manual-option {
+    display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+    gap:10px; padding:14px 18px; margin:0 0 22px; border:1px solid #3d5f73;
+    border-radius:20px; background:#193449;
+}
+.medication-manual-option p, .medication-manual-form p { margin:0; color:#d2e2ee; }
+.medication-manual-fields {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0;
+}
+.medication-manual-fields > :first-child { grid-column:1/-1; }
+.medication-manual-form .medication-manual-note { padding:10px 13px; background:#142236; border-radius:12px; }
+.medication-manual-form .medication-manual-confirm {
+    display:flex; align-items:center; gap:10px; min-height:44px; margin:10px 0;
+}
+.medication-manual-form .medication-manual-confirm input { width:20px; height:20px; flex:0 0 20px; accent-color:#36d5bc; }
+.medication-manual-form .field-validation-error { display:block; color:#ffbdc6; margin-bottom:10px; }
+.medication-unlinked {
+    display:inline-block; margin-block:4px; padding:3px 9px;
+    border:1px solid #767655; border-radius:999px; color:#ffe2a1; font-size:.85rem;
+}
+@media (max-width: 480px) {
+    .medication-manual-fields { grid-template-columns:minmax(0,1fr); }
+    .medication-manual-form .medication-picker-button { width:100%; }
+}
 .medication-picker-results h2 { margin:0; font-size:1.25rem; font-weight:800; }
 .medication-picker-results p { margin:3px 0 12px; }
 .workflow .medication-product { padding:18px; margin:0 0 12px; background:#18273b; }

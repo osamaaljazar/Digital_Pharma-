@@ -125,6 +125,8 @@ namespace DB.DBB
 
             modelBuilder.Entity<UserMedication>().Property(m => m.DrugName).HasConversion(_encrypted).HasColumnType("nvarchar(max)");
             modelBuilder.Entity<UserMedication>().Property(m => m.Notes).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");
+            modelBuilder.Entity<UserMedication>().Property(m => m.ManualStrength).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");
+            modelBuilder.Entity<UserMedication>().Property(m => m.ManualManufacturer).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");
             modelBuilder.Entity<UserMedication>().Property(m => m.LabelJson).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");
             modelBuilder.Entity<UserMedication>().Property(m => m.DailyTimes).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");
             modelBuilder.Entity<UserMedication>().Property(m => m.Instructions).HasConversion(_nullableEncrypted).HasColumnType("nvarchar(max)");

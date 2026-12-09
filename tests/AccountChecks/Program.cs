@@ -1007,3 +1007,29 @@ finally
     await database.Database.EnsureDeletedAsync();
     if(Directory.Exists(mailPickup)) Directory.Delete(mailPickup,true);
 }
+    const string manualPath = "/Medications/Manual";
+    var manualSearch = await recovered.GetStringAsync("/Medications/Search");
+    Check(manualSearch.Contains("/Medications/Manual"), "Medication search offers manual entry before selecting a label");
+    var manualToken = await Token(recovered, manualPath + "?q=Synthetic%20Manual");
+    var manualInput = new Dictionary<string, string>
+    {
+        ["Name"] = "Synthetic Manual", ["Strength"] = "5 mg", ["Manufacturer"] = "Synthetic Manufacturer"
+    };
+    await Post(recovered, manualPath, manualInput, manualToken);
+    Check(!await database.UserMedications.AnyAsync(m => m.UserId == storedReset.UserId),
+        "Manual medication requires explicit confirmation");
+    manualInput["Confirmed"] = "true";
+    var manualSaved = await Post(recovered, manualPath, manualInput, manualToken);
+    var manualMedication = await database.UserMedications.SingleAsync(m => m.UserId == storedReset.UserId);
+    Check(manualSaved.StatusCode == HttpStatusCode.Redirect && manualMedication.ManualStrength == "5 mg" &&
+        manualMedication.ManualManufacturer == "Synthetic Manufacturer" && manualMedication.LabelId is null &&
+        manualMedication.LabelJson is null, "Manual medication saves package details without linking a label");
+    var manualCard = await recovered.GetStringAsync("/Home/MyMedications");
+    Check(manualCard.Contains("إدخال يدوي · دون نشرة مرتبطة") && manualCard.Contains("5 mg") &&
+        manualCard.Contains("Synthetic Manufacturer"), "Saved manual medication shows its details and unlinked status");
+    var manualReview = new HealthReviewEngine().Evaluate(storedReset.User, [], [], [manualMedication]);
+    Check(manualReview.LinkedCount == 0 && manualReview.Findings.Any(f => f.Kind == "missing" && f.Related == "Synthetic Manual"),
+        "Manual medication is reported as lacking interaction evidence");
+    await Post(recovered, manualPath, manualInput, manualToken);
+    Check(await database.UserMedications.CountAsync(m => m.UserId == storedReset.UserId) == 1,
+        "Repeating the same manual entry does not create a duplicate");
