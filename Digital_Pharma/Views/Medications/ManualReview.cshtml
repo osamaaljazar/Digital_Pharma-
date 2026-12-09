@@ -1,0 +1,27 @@
+@model ManualMedicationInput
+@{ ViewData["Title"] = "مراجعة بيانات العبوة"; }
+<link rel="stylesheet" href="~/css/doctor-workflow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/medication-cards.css" asp-append-version="true" />
+
+<main class="workflow medication-picker">
+    <header class="medication-manual-header">
+        <h1>مراجعة بيانات العبوة</h1>
+        <p>طابق البيانات مع العبوة قبل تأكيد الحفظ.</p>
+    </header>
+
+    <form asp-action="Manual" method="post" class="panel medication-manual-form">
+        <input asp-for="Name" type="hidden" />
+        <input asp-for="Strength" type="hidden" />
+        <input asp-for="Manufacturer" type="hidden" />
+        <dl class="medication-manual-review">
+            <div><dt>اسم الدواء</dt><dd><bdi>@Model.Name.Trim()</bdi></dd></div>
+            <div><dt>التركيز</dt><dd><bdi>@(string.IsNullOrWhiteSpace(Model.Strength) ? "غير مسجّل" : Model.Strength.Trim())</bdi></dd></div>
+            <div><dt>الشركة المصنّعة</dt><dd><bdi>@(string.IsNullOrWhiteSpace(Model.Manufacturer) ? "غير مسجّلة" : Model.Manufacturer.Trim())</bdi></dd></div>
+        </dl>
+        <p class="medication-manual-note">سيُحفظ الدواء دون نشرة مرتبطة، وتظل مراجعة تداخلاته غير مكتملة.</p>
+        <div class="medication-manual-actions">
+            <button type="submit" name="Confirmed" value="true" class="action medication-picker-button">تأكيد الحفظ</button>
+            <button type="submit" name="intent" value="edit" class="medication-picker-back">تعديل البيانات</button>
+        </div>
+    </form>
+</main>

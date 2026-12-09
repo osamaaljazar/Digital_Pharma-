@@ -78,11 +78,15 @@ public class LabelNames {
  [JsonPropertyName("route")] public string[] Routes {get;set;}=[];
  [JsonPropertyName("product_ndc")] public string[] Ndc {get;set;}=[];
 }
-public record LabelLookup(List<DrugLabel> Labels,string? Error=null);
+public record LabelLookup(List<DrugLabel> Labels,string? Error=null)
+{
+ public bool SourceUnavailable { get; init; }
+}
 public class LabelSearchPage {
  public string Query {get;set;}="";
  public int? MedicationId {get;set;}
  public LabelLookup Lookup {get;set;}=new([]);
+ public bool CanEnterManually => !MedicationId.HasValue && Query.Trim().Length is >= 2 and <= 100 && !Lookup.SourceUnavailable;
  public List<DrugLabel[]> ProductCards() => Lookup.Labels
   .GroupBy(label => label.ProductComparisonKey(), StringComparer.Ordinal)
   .Select(group => group.DistinctBy(label => label.Id).ToArray())

@@ -43,13 +43,13 @@ public sealed class DrugLabelClient(HttpClient http):IDrugLabelClient {
   try {
    using var response=await http.GetAsync("https://api.fda.gov/drug/label.json?search="+Uri.EscapeDataString(search)+"&limit="+limit,ct);
    if(response.StatusCode==HttpStatusCode.NotFound) return new([],"لم نجد منتجاً مطابقاً؛ جرّب الاسم الإنجليزي أو المادة الفعالة. لا يوجد تطابق مؤكد.");
-   if(!response.IsSuccessStatusCode) return new([],"تعذر الاتصال بمصدر النشرات. حاول لاحقاً؛ لم يكتمل التقييم.");
+   if(!response.IsSuccessStatusCode) return new([],"تعذّر البحث في النشرات. حاول مرة أخرى.") { SourceUnavailable = true };
    using var stream=await response.Content.ReadAsStreamAsync(ct);
    using var doc=await JsonDocument.ParseAsync(stream,cancellationToken:ct);
    var labels=doc.RootElement.GetProperty("results").Deserialize<List<DrugLabel>>()??[];
    return new(labels.Where(l=>l!=null && Guid.TryParse(l.Id,out _)).Select(l=>l.Normalize()).ToList());
   } catch(Exception e) when(e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) {
-   return new([],"تعذر تحميل بيانات موثوقة للدواء؛ لم يكتمل التقييم.");
+   return new([],"تعذّر البحث في النشرات. حاول مرة أخرى.") { SourceUnavailable = true };
   }
  }
 }

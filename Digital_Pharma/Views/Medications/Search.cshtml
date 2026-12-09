@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = Model.MedicationId.HasValue ? "تحديث نشرة الدواء" : "إضافة دواء";
     var products = Model.ProductCards();
+    var searchAttempted = !string.IsNullOrWhiteSpace(Model.Query);
 }
 <link rel="stylesheet" href="~/css/doctor-workflow.css" />
 <link rel="stylesheet" href="~/css/medication-cards.css" asp-append-version="true" />
@@ -27,18 +28,25 @@
         <input type="hidden" name="medicationId" value="@Model.MedicationId" />
     </form>
 
-    @if (!Model.MedicationId.HasValue)
-    {
-        <aside class="panel medication-manual-option">
-            <p>هل لا تظهر عبوتك في النتائج؟</p>
-            <a class="medication-picker-back" asp-action="Manual" asp-route-q="@Model.Query">
-                <i class="fa-solid fa-pen" aria-hidden="true"></i> إضافة بيانات العبوة يدويًا
-            </a>
-        </aside>
-    }
-
     @if (TempData["LabelError"] is string error) { <p class="panel" role="alert">@error</p> }
-    @if (Model.Lookup.Error is { } lookupError) { <p class="panel" role="alert">@lookupError</p> }
+    @if (searchAttempted && products.Count == 0)
+    {
+        <section class="panel medication-search-state" aria-labelledby="search-state-title">
+            <h2 id="search-state-title">@(Model.Lookup.SourceUnavailable ? "تعذّر البحث في النشرات" : Model.CanEnterManually ? "لم نجد نتائج لهذا البحث" : Model.Lookup.Error ?? "لم نجد نتائج لهذا البحث")</h2>
+            @if (Model.Lookup.SourceUnavailable)
+            {
+                <a class="medication-picker-back" asp-action="Search" asp-route-q="@Model.Query" asp-route-medicationId="@Model.MedicationId">إعادة المحاولة</a>
+            }
+            else
+            {
+                <a class="medication-picker-back" href="#q">تعديل البحث</a>
+                @if (Model.CanEnterManually)
+                {
+                    <a class="action medication-picker-button" asp-action="Manual" asp-route-q="@Model.Query">إضافة بيانات العبوة يدويًا</a>
+                }
+            }
+        </section>
+    }
 
     @if (Model.Lookup.Labels.Count > 0)
     {
@@ -157,7 +165,16 @@
         </article>
     }
 
-    <p class="medication-picker-footnote">النشرات من قاعدة بيانات الأدوية الأمريكية.</p>
+    @if (products.Count > 0)
+    {
+        <p class="medication-picker-footnote">النشرات من قاعدة بيانات الأدوية الأمريكية.</p>
+        @if (Model.CanEnterManually)
+        {
+            <div class="medication-manual-option">
+                <a class="medication-picker-back" asp-action="Manual" asp-route-q="@Model.Query">عبوتي غير موجودة في القائمة</a>
+            </div>
+        }
+    }
 </main>
 
 @if (products.Count > 0)

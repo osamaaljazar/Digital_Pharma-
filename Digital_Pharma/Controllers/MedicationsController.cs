@@ -85,11 +85,10 @@ public sealed class MedicationsController(PharmaDbContext db,IDrugLabelClient la
  }
 
  [HttpPost]
- public async Task<IActionResult> Manual(ManualMedicationInput input, CancellationToken cancellationToken)
+ public async Task<IActionResult> Manual(ManualMedicationInput input, string? intent, CancellationToken cancellationToken)
  {
-  if (!input.Confirmed)
-   ModelState.AddModelError(nameof(input.Confirmed), "راجع بيانات العبوة وأكّدها قبل الحفظ.");
-  if (!ModelState.IsValid) return View(input);
+  if (!ModelState.IsValid || intent == "edit") return View(input);
+  if (!input.Confirmed) return View("ManualReview", input);
 
   var name = input.Name.Trim();
   var strength = string.IsNullOrWhiteSpace(input.Strength) ? null : input.Strength.Trim();

@@ -988,6 +988,46 @@ try
     Check(appliedChange.Headers.Location?.OriginalString == settingsPath &&
         await database.Users.AnyAsync(u => u.Id == storedReset.UserId && u.Email == "settings-updated@example.test" && u.EmailConfirmed),
         "Confirming the email change updates the verified address");
+    const string manualPath = "/Medications/Manual";
+    var manualSearch = await recovered.GetStringAsync("/Medications/Search");
+    Check(!manualSearch.Contains("/Medications/Manual"), "Medication search hides manual entry before submitting a query");
+    var blankResult = new LabelSearchPage { Query = "Synthetic Manual" };
+    var unavailableResult = new LabelSearchPage { Query = "Synthetic Manual", Lookup = new([]) { SourceUnavailable = true } };
+    Check(blankResult.CanEnterManually && !unavailableResult.CanEnterManually &&
+        !new LabelSearchPage { Query = "S" }.CanEnterManually &&
+        !new LabelSearchPage { Query = "Synthetic Manual", MedicationId = 1 }.CanEnterManually,
+        "Manual entry is offered only after a valid search without a source outage or relinking");
+    var manualToken = await Token(recovered, manualPath + "?q=Synthetic%20Manual");
+    var manualInput = new Dictionary<string, string>
+    {
+        ["Name"] = "Synthetic Manual", ["Strength"] = "5 mg", ["Manufacturer"] = "Synthetic Manufacturer"
+    };
+    var reviewResponse = await Post(recovered, manualPath, manualInput, manualToken);
+    var reviewHtml = await reviewResponse.Content.ReadAsStringAsync();
+    Check(reviewResponse.IsSuccessStatusCode && reviewHtml.Contains("تأكيد الحفظ") &&
+        reviewHtml.Contains("5 mg") && reviewHtml.Contains("Synthetic Manufacturer") &&
+        !await database.UserMedications.AnyAsync(m => m.UserId == storedReset.UserId),
+        "Manual medication displays a review without saving before confirmation");
+    var editInput = new Dictionary<string, string>(manualInput) { ["intent"] = "edit" };
+    var editResponse = await Post(recovered, manualPath, editInput, manualToken);
+    Check((await editResponse.Content.ReadAsStringAsync()).Contains("مراجعة البيانات") &&
+        !await database.UserMedications.AnyAsync(m => m.UserId == storedReset.UserId),
+        "Editing from the manual medication review returns to the form without saving");
+    manualInput["Confirmed"] = "true";
+    var manualSaved = await Post(recovered, manualPath, manualInput, manualToken);
+    var manualMedication = await database.UserMedications.SingleAsync(m => m.UserId == storedReset.UserId);
+    Check(manualSaved.StatusCode == HttpStatusCode.Redirect && manualMedication.ManualStrength == "5 mg" &&
+        manualMedication.ManualManufacturer == "Synthetic Manufacturer" && manualMedication.LabelId is null &&
+        manualMedication.LabelJson is null, "Manual medication saves package details without linking a label");
+    var manualCard = await recovered.GetStringAsync("/Home/MyMedications");
+    Check(manualCard.Contains("إدخال يدوي · دون نشرة مرتبطة") && manualCard.Contains("5 mg") &&
+        manualCard.Contains("Synthetic Manufacturer"), "Saved manual medication shows its details and unlinked status");
+    var manualReview = new HealthReviewEngine().Evaluate(storedReset.User, [], [], [manualMedication]);
+    Check(manualReview.LinkedCount == 0 && manualReview.Findings.Any(f => f.Kind == "missing" && f.Related == "Synthetic Manual"),
+        "Manual medication is reported as lacking interaction evidence");
+    await Post(recovered, manualPath, manualInput, manualToken);
+    Check(await database.UserMedications.CountAsync(m => m.UserId == storedReset.UserId) == 1,
+        "Repeating the same manual entry does not create a duplicate");
     var rateToken = await Token(anonymous);
     HttpStatusCode last = 0;
     for (int i=0;i<11;i++) last = (await Post(anonymous,"/Home/Login",new(){["email"]="nobody@example.test",["password"]="wrong"},rateToken)).StatusCode;
@@ -1007,29 +1047,3 @@ finally
     await database.Database.EnsureDeletedAsync();
     if(Directory.Exists(mailPickup)) Directory.Delete(mailPickup,true);
 }
-    const string manualPath = "/Medications/Manual";
-    var manualSearch = await recovered.GetStringAsync("/Medications/Search");
-    Check(manualSearch.Contains("/Medications/Manual"), "Medication search offers manual entry before selecting a label");
-    var manualToken = await Token(recovered, manualPath + "?q=Synthetic%20Manual");
-    var manualInput = new Dictionary<string, string>
-    {
-        ["Name"] = "Synthetic Manual", ["Strength"] = "5 mg", ["Manufacturer"] = "Synthetic Manufacturer"
-    };
-    await Post(recovered, manualPath, manualInput, manualToken);
-    Check(!await database.UserMedications.AnyAsync(m => m.UserId == storedReset.UserId),
-        "Manual medication requires explicit confirmation");
-    manualInput["Confirmed"] = "true";
-    var manualSaved = await Post(recovered, manualPath, manualInput, manualToken);
-    var manualMedication = await database.UserMedications.SingleAsync(m => m.UserId == storedReset.UserId);
-    Check(manualSaved.StatusCode == HttpStatusCode.Redirect && manualMedication.ManualStrength == "5 mg" &&
-        manualMedication.ManualManufacturer == "Synthetic Manufacturer" && manualMedication.LabelId is null &&
-        manualMedication.LabelJson is null, "Manual medication saves package details without linking a label");
-    var manualCard = await recovered.GetStringAsync("/Home/MyMedications");
-    Check(manualCard.Contains("إدخال يدوي · دون نشرة مرتبطة") && manualCard.Contains("5 mg") &&
-        manualCard.Contains("Synthetic Manufacturer"), "Saved manual medication shows its details and unlinked status");
-    var manualReview = new HealthReviewEngine().Evaluate(storedReset.User, [], [], [manualMedication]);
-    Check(manualReview.LinkedCount == 0 && manualReview.Findings.Any(f => f.Kind == "missing" && f.Related == "Synthetic Manual"),
-        "Manual medication is reported as lacking interaction evidence");
-    await Post(recovered, manualPath, manualInput, manualToken);
-    Check(await database.UserMedications.CountAsync(m => m.UserId == storedReset.UserId) == 1,
-        "Repeating the same manual entry does not create a duplicate");
